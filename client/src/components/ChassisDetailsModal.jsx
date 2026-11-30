@@ -30,6 +30,7 @@ const initialCallForm = {
   substatusId: "",
   contactDate: "",
   followupDate: "",
+  bookingDate: "",
   phoneNumber: "",
   pincode: "",
   customerVoice: "",
@@ -67,6 +68,24 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
 
   const sales = record?.salesData;
   const services = record?.serviceRecords || [];
+
+  const selectedCaseStatus = statuses.find(
+    (item) => String(item.id) === String(callForm.statusId),
+  );
+
+  const selectedCaseSubstatus = substatuses.find(
+    (item) => String(item.id) === String(callForm.substatusId),
+  );
+
+  const statusName = selectedCaseStatus?.status_name?.trim().toLowerCase();
+
+  const substatusName = selectedCaseSubstatus?.substatus_name
+    ?.trim()
+    .toLowerCase();
+
+  const showBookingDate =
+    ["customer interested", "customer intrested"].includes(statusName) &&
+    ["booking received", "booking recieved"].includes(substatusName);
 
   // --------------------------------------------------
   // LOAD CHASSIS DETAILS
@@ -172,6 +191,7 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
           substatusId: selectedSubstatusId,
           contactDate: currentCase?.contact_date || "",
           followupDate: currentCase?.followup_date || "",
+          bookingDate: currentCase?.booking_date || "",
           phoneNumber: currentCase?.phone_number || "",
           pincode: currentCase?.pincode || "",
           customerVoice: currentCase?.customer_voice || "",
@@ -348,10 +368,35 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
           ? value.replace(/\D/g, "").slice(0, 6)
           : value;
 
-    setCallForm((prev) => ({
-      ...prev,
-      [name]: cleanValue,
-    }));
+    setCallForm((prev) => {
+      const updated = {
+        ...prev,
+        [name]: cleanValue,
+      };
+
+      if (name === "substatusId") {
+        const selected = substatuses.find(
+          (item) => String(item.id) === String(value),
+        );
+
+        const substatusName = selected?.substatus_name?.trim().toLowerCase();
+
+        const statusName = statuses
+          .find((item) => String(item.id) === String(prev.statusId))
+          ?.status_name?.trim()
+          .toLowerCase();
+
+        const eligible =
+          statusName === "customer interested" &&
+          ["booking received", "booking recieved"].includes(substatusName);
+
+        if (!eligible) {
+          updated.bookingDate = "";
+        }
+      }
+
+      return updated;
+    });
 
     setCallError("");
     setCallSuccess("");
@@ -366,6 +411,7 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
       ...prev,
       statusId,
       substatusId: "",
+      bookingDate: "",
     }));
 
     setSubstatuses([]);
@@ -401,6 +447,7 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
         substatusId: callForm.substatusId || null,
         contactDate: callForm.contactDate || null,
         followupDate: callForm.followupDate || null,
+        bookingDate: showBookingDate ? callForm.bookingDate || null : null,
         phoneNumber: callForm.phoneNumber,
         pincode: callForm.pincode,
         customerVoice: callForm.customerVoice,
@@ -739,6 +786,7 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
                             name="contactDate"
                             value={callForm.contactDate}
                             onChange={handleCallChange}
+                            required
                           />
                         </div>
 
@@ -750,6 +798,7 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
                             name="statusId"
                             value={callForm.statusId}
                             onChange={handleStatusChange}
+                            required
                           >
                             <option value="">Select status</option>
 
@@ -772,6 +821,7 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
                             value={callForm.substatusId}
                             onChange={handleCallChange}
                             disabled={!callForm.statusId}
+                            required
                           >
                             <option value="">
                               {callForm.statusId
@@ -798,6 +848,21 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
                             onChange={handleCallChange}
                           />
                         </div>
+
+                        {showBookingDate && (
+                          <div className="rd-k44-field">
+                            <label htmlFor="rdBookingDate">Booking Date</label>
+
+                            <input
+                              id="rdBookingDate"
+                              type="date"
+                              name="bookingDate"
+                              value={callForm.bookingDate}
+                              onChange={handleCallChange}
+                              required
+                            />
+                          </div>
+                        )}
 
                         <div className="rd-k44-field">
                           <label htmlFor="rdCallPhone">Phone Number</label>
@@ -927,6 +992,7 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
                               <th>Substatus</th>
                               <th>Contact Date</th>
                               <th>Follow-up Date</th>
+                              <th>Booking Date</th>
                               <th>Phone Number</th>
                               <th>Pincode</th>
                               <th>Customer Voice</th>
@@ -964,6 +1030,13 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
                                 <td>{formatDate(item.new_contact_date)}</td>
 
                                 <td>{formatDate(item.new_followup_date)}</td>
+
+                                <td>
+                                  <HistoryChange
+                                    oldValue={item.old_booking_date}
+                                    newValue={item.new_booking_date}
+                                  />
+                                </td>
 
                                 <td>
                                   <HistoryChange

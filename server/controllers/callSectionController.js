@@ -410,6 +410,7 @@ const getCallCase = async (req, res) => {
         ss.substatus_name,
         DATE_FORMAT(c.contact_date, '%Y-%m-%d') AS contact_date,
         DATE_FORMAT(c.followup_date, '%Y-%m-%d') AS followup_date,
+        DATE_FORMAT(c.booking_date, '%Y-%m-%d') AS booking_date,
         c.assigned_to,
 c.followup_completed_at,
 u.full_name AS assigned_to_name,
@@ -461,6 +462,7 @@ const saveCallCase = async (req, res) => {
             callStatus,
             contactDate,
             followupDate,
+            bookingDate,
             phoneNumber,
             pincode,
             customerVoice,
@@ -543,6 +545,7 @@ const saveCallCase = async (req, res) => {
 
         const cleanContactDate = contactDate || null;
         const cleanFollowupDate = followupDate || null;
+        const cleanBookingDate = bookingDate || null;
         const cleanCustomerVoice =
             customerVoice === undefined || customerVoice === null
                 ? null
@@ -572,6 +575,7 @@ const saveCallCase = async (req, res) => {
             });
         }
 
+
         const validDate = (value) => {
             if (value === null) return true;
 
@@ -594,7 +598,8 @@ const saveCallCase = async (req, res) => {
 
         if (
             !validDate(cleanContactDate) ||
-            !validDate(cleanFollowupDate)
+            !validDate(cleanFollowupDate) ||
+            !validDate(cleanBookingDate)
         ) {
 
 
@@ -627,7 +632,7 @@ const saveCallCase = async (req, res) => {
         // Validate substatus belongs to selected status
         if (cleanSubstatusId !== null) {
             const [substatuses] = await connection.query(
-                `SELECT id
+                `SELECT id, substatus_name
          FROM call_case_substatuses
          WHERE id = ?
            AND status_id = ?
@@ -644,6 +649,47 @@ const saveCallCase = async (req, res) => {
                     message: "Selected substatus is invalid for this status",
                 });
             }
+        }
+
+        const [bookingStatusRows] = cleanStatusId === null
+            ? [[]]
+            : await connection.query(
+                `SELECT status_name
+         FROM call_case_statuses
+         WHERE id = ?
+         LIMIT 1`,
+                [cleanStatusId]
+            );
+
+        const bookingStatusName =
+            bookingStatusRows[0]?.status_name?.trim().toLowerCase();
+
+        const bookingSubstatusName =
+            cleanSubstatusId === null
+                ? ""
+                : (
+                    await connection.query(
+                        `SELECT substatus_name
+                 FROM call_case_substatuses
+                 WHERE id = ?
+                 LIMIT 1`,
+                        [cleanSubstatusId]
+                    )
+                )[0][0]?.substatus_name?.trim().toLowerCase();
+
+        const requiresBookingDate =
+            ["customer interested", "customer intrested"].includes(
+                bookingStatusName
+            ) &&
+            ["booking received", "booking recieved"].includes(
+                bookingSubstatusName
+            );
+
+        if (requiresBookingDate && !cleanBookingDate) {
+            return res.status(400).json({
+                success: false,
+                message: "Booking date is required for Booking Received",
+            });
         }
 
         await connection.beginTransaction();
@@ -664,6 +710,7 @@ const saveCallCase = async (req, res) => {
         s.status_name,
         ss.substatus_name,
         DATE_FORMAT(c.contact_date, '%Y-%m-%d') AS old_contact_date,
+        DATE_FORMAT(c.booking_date, '%Y-%m-%d') AS old_booking_date,
         DATE_FORMAT(c.followup_date, '%Y-%m-%d') AS old_followup_date
       FROM chassis_call_cases c
       LEFT JOIN call_case_statuses s ON s.id = c.status_id
@@ -706,6 +753,7 @@ const saveCallCase = async (req, res) => {
             callStatus: oldCase.call_status || null,
             contactDate: oldCase.old_contact_date || null,
             followupDate: oldCase.old_followup_date || null,
+            bookingDate: oldCase.old_booking_date || null,
             customerVoice: oldCase.customer_voice || null,
             phoneNumber: oldCase.phone_number || null,
             pincode: oldCase.pincode || null,
@@ -717,6 +765,7 @@ const saveCallCase = async (req, res) => {
             callStatus: cleanCallStatus,
             contactDate: cleanContactDate,
             followupDate: cleanFollowupDate,
+            bookingDate: cleanBookingDate,
             customerVoice: cleanCustomerVoice,
             phoneNumber: cleanPhoneNumber,
             pincode: cleanPincode,
@@ -741,6 +790,10 @@ const saveCallCase = async (req, res) => {
 
         if (oldValues.followupDate !== newValues.followupDate) {
             changedFields.push("followupDate");
+        }
+
+        if (oldValues.bookingDate !== newValues.bookingDate) {
+            changedFields.push("bookingDate");
         }
 
         if (oldValues.customerVoice !== newValues.customerVoice) {
@@ -783,6 +836,7 @@ const saveCallCase = async (req, res) => {
      call_status = ?,
      contact_date = ?,
            followup_date = ?,
+           booking_date = ?,
       followup_completed_at = ?,
      phone_number = ?,
      pincode = ?,
@@ -797,6 +851,7 @@ const saveCallCase = async (req, res) => {
                 cleanCallStatus,
                 cleanContactDate,
                 cleanFollowupDate,
+                cleanBookingDate,
 
                 followupCompletedAt,
                 cleanPhoneNumber,
@@ -835,6 +890,8 @@ const saveCallCase = async (req, res) => {
           new_contact_date,
           old_followup_date,
           new_followup_date,
+          old_booking_date,
+          new_booking_date,
           old_phone_number,
           new_phone_number,
           old_pincode,
@@ -845,10 +902,11 @@ const saveCallCase = async (req, res) => {
           updated_by,
           updated_by_name
                 ) VALUES (
-            ?, ?, ?, ?, ?, ?, ?,
-            ?, ?, ?, ?, ?, ?, ?,
-            ?, ?, ?, ?, ?, ?, ?
-        )`,
+    ?, ?, ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?, ?, ?,
+    ?, ?
+)`,
                 [
                     oldCase.id,
                     cleanChassisNumber,
@@ -862,6 +920,8 @@ const saveCallCase = async (req, res) => {
                     newValues.contactDate,
                     oldValues.followupDate,
                     newValues.followupDate,
+                    oldValues.bookingDate,
+                    newValues.bookingDate,
                     oldValues.phoneNumber,
                     newValues.phoneNumber,
                     oldValues.pincode,
@@ -929,6 +989,8 @@ const getCallCaseHistory = async (req, res) => {
         new_contact_date,
         old_followup_date,
         new_followup_date,
+        old_booking_date,
+        new_booking_date,
         old_phone_number,
         new_phone_number,
         old_pincode,
@@ -1218,6 +1280,7 @@ const getFollowups = async (req, res) => {
                 c.call_status,
                 DATE_FORMAT(c.contact_date, '%Y-%m-%d') AS contact_date,
                 DATE_FORMAT(c.followup_date, '%Y-%m-%d') AS followup_date,
+                DATE_FORMAT(c.booking_date, '%Y-%m-%d') AS booking_date,
                 c.assigned_to,
                 u.full_name AS assigned_to_name,
                 c.phone_number,

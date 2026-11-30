@@ -1,45 +1,75 @@
-import { NavLink } from "react-router-dom";
+
+import { useState } from "react";
+import { NavLink, useLocation } from "react-router-dom";
+
 import {
-  FiDatabase,
-  FiBarChart2,
-  FiTool,
-  FiTruck,
+  FiHome,
+  FiTrendingUp,
+  FiSettings,
+  FiActivity,
+  FiShoppingBag,
   FiLayers,
+  FiPhoneCall,
+  FiChevronDown,
+  FiChevronRight,
+  FiChevronLeft,
+  FiUploadCloud,
+  FiFile,
+  FiClipboard,
+  FiPackage,
   FiUsers,
   FiGitBranch,
-  FiFile,
   FiX,
-  FiChevronLeft,
-  FiChevronRight,
-  FiPhoneCall,
+  FiDatabase,
 } from "react-icons/fi";
 
 import "./Sidebar.css";
 
-function Sidebar({ user, collapsed, mobileOpen, onClose, onToggle }) {
+function Sidebar({
+  user,
+  collapsed,
+  mobileOpen,
+  onClose,
+  onToggle,
+}) {
+  const location = useLocation();
+
+  const [importsOpen, setImportsOpen] = useState(
+    location.pathname.includes("-import")
+  );
+
+  const [managementOpen, setManagementOpen] = useState(
+    [
+      "/case-status-management",
+      "/model-management",
+      "/users",
+      "/branches",
+    ].includes(location.pathname)
+  );
+
   const menuItems = [
     {
       title: "Sales Data",
       path: "/sales-data",
-      icon: <FiBarChart2 />,
+      icon: <FiTrendingUp />,
       roles: ["admin", "user"],
     },
     {
       title: "Service Data",
       path: "/service-data",
-      icon: <FiTool />,
+      icon: <FiActivity />,
       roles: ["admin", "user"],
     },
     {
       title: "Service Action",
       path: "/service-action",
-      icon: <FiTool />,
+      icon: <FiSettings />,
       roles: ["admin", "user"],
     },
     {
       title: "DMS Retail",
-      icon: <FiDatabase />,
       path: "/dms-retail",
+      icon: <FiShoppingBag />,
       roles: ["admin", "user"],
     },
     {
@@ -54,6 +84,9 @@ function Sidebar({ user, collapsed, mobileOpen, onClose, onToggle }) {
       icon: <FiPhoneCall />,
       roles: ["admin", "user"],
     },
+  ];
+
+  const importItems = [
     {
       title: "Sales Excel Import",
       path: "/sales-import",
@@ -69,19 +102,22 @@ function Sidebar({ user, collapsed, mobileOpen, onClose, onToggle }) {
     {
       title: "Service Action Import",
       path: "/service-action-import",
-      icon: <FiFile />,
+      icon: <FiUploadCloud />,
       roles: ["admin"],
     },
+  ];
+
+  const managementItems = [
     {
       title: "Case Status Management",
       path: "/case-status-management",
-      icon: <FiPhoneCall />,
+      icon: <FiClipboard />,
       roles: ["admin"],
     },
     {
       title: "Model Management",
       path: "/model-management",
-      icon: <FiTruck />,
+      icon: <FiPackage />,
       roles: ["admin"],
     },
     {
@@ -99,7 +135,15 @@ function Sidebar({ user, collapsed, mobileOpen, onClose, onToggle }) {
   ];
 
   const visibleItems = menuItems.filter((item) =>
-    item.roles.includes(user?.role),
+    item.roles.includes(user?.role)
+  );
+
+  const visibleImports = importItems.filter((item) =>
+    item.roles.includes(user?.role)
+  );
+
+  const visibleManagement = managementItems.filter((item) =>
+    item.roles.includes(user?.role)
   );
 
   const sidebarClasses = [
@@ -110,10 +154,78 @@ function Sidebar({ user, collapsed, mobileOpen, onClose, onToggle }) {
     .filter(Boolean)
     .join(" ");
 
+  const renderLink = (item) => (
+    <NavLink
+      key={item.path}
+      to={item.path}
+      title={collapsed ? item.title : ""}
+      onClick={onClose}
+      className={({ isActive }) =>
+        `rd-kit-sidebar-link ${isActive ? "active" : ""}`
+      }
+    >
+      <span className="rd-kit-sidebar-icon">{item.icon}</span>
+      <span className="rd-kit-sidebar-link-text">
+        {item.title}
+      </span>
+    </NavLink>
+  );
+
+  const renderGroup = ({
+    title,
+    icon,
+    items,
+    isOpen,
+    onToggle: toggle,
+  }) => {
+    if (!items.length) return null;
+
+    return (
+      <div className="rd-kit-sidebar-group">
+        <button
+          type="button"
+          className={`rd-kit-sidebar-group-trigger ${
+            items.some((item) => item.path === location.pathname)
+              ? "group-active"
+              : ""
+          }`}
+          onClick={() => {
+            if (collapsed) {
+              onToggle();
+              return;
+            }
+            toggle(!isOpen);
+          }}
+          title={collapsed ? title : ""}
+          aria-expanded={isOpen}
+        >
+          <span className="rd-kit-sidebar-icon">
+            {icon}
+          </span>
+
+          <span className="rd-kit-sidebar-link-text">
+            {title}
+          </span>
+
+          {!collapsed && (
+            <span className="rd-kit-sidebar-group-arrow">
+              {isOpen ? <FiChevronDown /> : <FiChevronRight />}
+            </span>
+          )}
+        </button>
+
+        {!collapsed && isOpen && (
+          <div className="rd-kit-sidebar-submenu">
+            {items.map(renderLink)}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <aside className={sidebarClasses}>
       {/* BRAND */}
-
       <div className="rd-kit-sidebar-brand">
         <div className="rd-kit-brand-icon">
           <FiDatabase />
@@ -145,30 +257,33 @@ function Sidebar({ user, collapsed, mobileOpen, onClose, onToggle }) {
       </div>
 
       {/* MENU */}
-
       <div className="rd-kit-sidebar-menu">
-        <div className="rd-kit-sidebar-label">NAVIGATION</div>
+        <div className="rd-kit-sidebar-label">
+          NAVIGATION
+        </div>
 
         <nav className="rd-kit-sidebar-nav">
-          {visibleItems.map((item) => (
-            <NavLink
-              key={item.path}
-              to={item.path}
-              title={collapsed ? item.title : ""}
-              onClick={onClose}
-              className={({ isActive }) =>
-                `rd-kit-sidebar-link ${isActive ? "active" : ""}`
-              }
-            >
-              <span className="rd-kit-sidebar-icon">{item.icon}</span>
-              <span className="rd-kit-sidebar-link-text">{item.title}</span>
-            </NavLink>
-          ))}
+          {visibleItems.map(renderLink)}
+
+          {renderGroup({
+            title: "Excel Imports",
+            icon: <FiUploadCloud />,
+            items: visibleImports,
+            isOpen: importsOpen,
+            onToggle: setImportsOpen,
+          })}
+
+          {renderGroup({
+            title: "Management",
+            icon: <FiClipboard />,
+            items: visibleManagement,
+            isOpen: managementOpen,
+            onToggle: setManagementOpen,
+          })}
         </nav>
       </div>
 
-      {/* BOTTOM USER */}
-
+      {/* USER */}
       <div className="rd-kit-sidebar-bottom">
         <div className="rd-kit-sidebar-user">
           <div className="rd-kit-user-avatar">
@@ -181,7 +296,9 @@ function Sidebar({ user, collapsed, mobileOpen, onClose, onToggle }) {
           </div>
         </div>
 
-        <div className="rd-kit-sidebar-version">RETENTION DATA SYSTEM</div>
+        <div className="rd-kit-sidebar-version">
+          RETENTION DATA SYSTEM
+        </div>
       </div>
     </aside>
   );

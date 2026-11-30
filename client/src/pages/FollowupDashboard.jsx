@@ -199,6 +199,8 @@ function FollowupDashboard() {
       item.status_name?.toLowerCase().includes(term) ||
       item.substatus_name?.toLowerCase().includes(term) ||
       item.call_status?.toLowerCase().includes(term) ||
+      item.updated_by_name?.toLowerCase().includes(term) ||
+      item.booking_date?.toLowerCase().includes(term) ||
       item.customer_voice?.toLowerCase().includes(term)
     );
   });
@@ -230,7 +232,7 @@ function FollowupDashboard() {
   const getUserName = (user) =>
     user.full_name || user.name || user.username || "Unnamed user";
 
-  const columnCount = isAdmin ? 9 : 8;
+  const columnCount = isAdmin ? 11 : 10;
 
   return (
     <div className="rd-kit-followups-page">
@@ -429,6 +431,8 @@ function FollowupDashboard() {
               <th>Chassis Number</th>
               <th>Contact Date</th>
               <th>Follow-up Date</th>
+              <th>Booking Date</th>
+              <th>Called By</th>
               <th>Customer Voice</th>
               <th>Call Status</th>
               <th>Case Status</th>
@@ -472,6 +476,14 @@ function FollowupDashboard() {
                   <td>{formatDate(item.contact_date)}</td>
 
                   <td>{formatDate(item.followup_date)}</td>
+
+                  <td>{formatDate(item.booking_date)}</td>
+
+                  <td>
+                    <span className="rd-kit-followups-called-by">
+                      {item.updated_by_name || "—"}
+                    </span>
+                  </td>
 
                   <td className="rd-kit-followups-voice">
                     {item.customer_voice || "—"}
