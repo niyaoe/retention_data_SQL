@@ -289,6 +289,15 @@ function FollowupDashboard() {
   const getUserName = (user) =>
     user.full_name || user.name || user.username || "Unnamed user";
 
+  const getUserDisplayName = (user) => {
+    const name = getUserName(user);
+
+    const branch =
+      user.branchId?.branchShort || user.branchId?.branchName || "";
+
+    return branch ? `${name} (${branch})` : name;
+  };
+
   const columnCount = 10;
 
   return (
@@ -452,7 +461,7 @@ function FollowupDashboard() {
                   <option value="">All Users</option>
                   {users.map((user) => (
                     <option key={getUserId(user)} value={getUserId(user)}>
-                      {getUserName(user)}
+                      {getUserDisplayName(user)}
                     </option>
                   ))}
                 </select>
@@ -584,8 +593,16 @@ function FollowupDashboard() {
                     </td>
 
                     <td>
-                      <span className="rd-fd-called-by">
-                        {item.updated_by_name || "—"}
+                      <span className="rd-kit-followups-called-by">
+                        {item.updated_by_name
+                          ? `${item.updated_by_name}${
+                              item.updated_by_branch_short
+                                ? ` (${item.updated_by_branch_short})`
+                                : item.updated_by_branch_name
+                                  ? ` (${item.updated_by_branch_name})`
+                                  : ""
+                            }`
+                          : "—"}
                       </span>
                     </td>
 

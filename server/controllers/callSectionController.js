@@ -1319,31 +1319,48 @@ const getFollowups = async (req, res) => {
             : "";
 
         const [followups] = await pool.query(
-            `SELECT
-                c.id,
-                c.chassis_number,
-                c.status_id,
-                c.substatus_id,
-                s.status_name,
-                ss.substatus_name,
-                c.call_status,
-                DATE_FORMAT(c.contact_date, '%Y-%m-%d') AS contact_date,
-                DATE_FORMAT(c.followup_date, '%Y-%m-%d') AS followup_date,
-                DATE_FORMAT(c.booking_date, '%Y-%m-%d') AS booking_date,
-                
-                c.phone_number,
-                c.customer_voice,
-                c.updated_by_name,
-                c.updated_at
-             FROM chassis_call_cases c
-             LEFT JOIN call_case_statuses s
-                ON s.id = c.status_id
-             LEFT JOIN call_case_substatuses ss
-                ON ss.id = c.substatus_id
-             
-             ${whereSQL}
-             ORDER BY c.updated_at DESC, c.id DESC
-             LIMIT ? OFFSET ?`,
+            `
+SELECT
+    c.id,
+    c.chassis_number,
+    c.status_id,
+    c.substatus_id,
+    s.status_name,
+    ss.substatus_name,
+    c.call_status,
+    DATE_FORMAT(c.contact_date, '%Y-%m-%d') AS contact_date,
+    DATE_FORMAT(c.followup_date, '%Y-%m-%d') AS followup_date,
+    DATE_FORMAT(c.booking_date, '%Y-%m-%d') AS booking_date,
+    c.phone_number,
+    c.customer_voice,
+    c.updated_by,
+    c.updated_by_name,
+
+    -- Branch of the user who last updated this record
+    ub.branch_name AS updated_by_branch_name,
+    ub.branch_short AS updated_by_branch_short,
+
+    c.updated_at
+
+FROM chassis_call_cases c
+
+LEFT JOIN call_case_statuses s
+    ON s.id = c.status_id
+
+LEFT JOIN call_case_substatuses ss
+    ON ss.id = c.substatus_id
+
+LEFT JOIN users updated_user
+    ON updated_user.id = c.updated_by
+
+LEFT JOIN branch_master ub
+    ON ub.id = updated_user.branch_id
+
+${whereSQL}
+
+ORDER BY c.updated_at DESC, c.id DESC
+LIMIT ? OFFSET ?
+`,
             [...params, limit, offset]
         );
 
@@ -1393,5 +1410,5 @@ module.exports = {
     // Follow-up Dashboard APIs
     getFollowupSummary,
     getFollowups,
-    
+
 };
