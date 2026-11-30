@@ -1,10 +1,5 @@
-
 import { useNavigate } from "react-router-dom";
-import {
-  FiMenu,
-  FiLogOut,
-  FiUser,
-} from "react-icons/fi";
+import { FiMenu, FiLogOut, FiUser, FiRefreshCw } from "react-icons/fi";
 
 import "./Header.css";
 
@@ -17,6 +12,15 @@ function Header({ user, onMenuClick }) {
 
     navigate("/login", { replace: true });
     window.location.reload();
+  };
+
+  const handleAppUpdate = () => {
+    const url = new URL(window.location.href);
+
+    // Add a unique parameter to bypass the cached page
+    url.searchParams.set("_app_update", Date.now().toString());
+
+    window.location.replace(url.toString());
   };
 
   return (
@@ -51,6 +55,16 @@ function Header({ user, onMenuClick }) {
         </div>
 
         <div className="rd-kit-header-divider" />
+
+        <button
+          type="button"
+          className="rd-kit-update-btn"
+          onClick={handleAppUpdate}
+          title="Load latest app version"
+        >
+          <FiRefreshCw />
+          <span>Update App</span>
+        </button>
 
         <button
           type="button"

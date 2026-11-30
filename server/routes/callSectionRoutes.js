@@ -16,7 +16,7 @@ const {
 
     getFollowupSummary,
     getFollowups,
-    assignFollowup,
+
 } = require("../controllers/callSectionController");
 
 const {
@@ -74,13 +74,6 @@ router.get("/followups/summary", protect, getFollowupSummary);
 
 router.get("/followups", protect, getFollowups);
 
-
-router.put(
-    "/followups/:id/assign",
-    protect,
-    authorize("admin"),
-    assignFollowup
-);
 
 router.get("/:chassisNumber", protect, getCallCase);
 

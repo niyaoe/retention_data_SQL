@@ -198,3 +198,56 @@
     font-size: 8px;
   }
 }
+
+
+
+.rd-kit-update-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #ff7043, #e64a19);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 2px 5px rgba(230, 74, 25, 0.25);
+  transition: all 0.2s ease;
+}
+
+.rd-kit-update-btn svg {
+  font-size: 15px;
+  transition: transform 0.5s ease;
+}
+
+.rd-kit-update-btn:hover {
+  background: linear-gradient(135deg, #f4511e, #bf360c);
+  box-shadow: 0 3px 8px rgba(230, 74, 25, 0.35);
+  transform: translateY(-1px);
+}
+
+.rd-kit-update-btn:hover svg {
+  transform: rotate(180deg);
+}
+
+.rd-kit-update-btn:active {
+  transform: scale(0.96);
+}
+
+@media (max-width: 600px) {
+  .rd-kit-update-btn {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+  }
+
+  .rd-kit-update-btn span {
+    display: none;
+  }
+}

@@ -1201,6 +1201,43 @@ const getFollowups = async (req, res) => {
             });
         }
 
+        const caseStatusId = req.query.caseStatusId
+            ? Number(req.query.caseStatusId)
+            : null;
+
+        const caseSubstatusId = req.query.caseSubstatusId
+            ? Number(req.query.caseSubstatusId)
+            : null;
+
+        if (
+            caseStatusId !== null &&
+            (!Number.isInteger(caseStatusId) || caseStatusId <= 0)
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid case status ID",
+            });
+        }
+
+        if (
+            caseSubstatusId !== null &&
+            (!Number.isInteger(caseSubstatusId) || caseSubstatusId <= 0)
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid case substatus ID",
+            });
+        }
+
+        if (caseSubstatusId !== null && caseStatusId === null) {
+            return res.status(400).json({
+                success: false,
+                message: "Select a case status first",
+            });
+        }
+
+
+
         const where = [];
         const params = [];
 
@@ -1265,6 +1302,18 @@ const getFollowups = async (req, res) => {
             params.push(status);
         }
 
+        // CASE STATUS FILTER
+        if (caseStatusId !== null) {
+            where.push("c.status_id = ?");
+            params.push(caseStatusId);
+        }
+
+        // CASE SUBSTATUS FILTER
+        if (caseSubstatusId !== null) {
+            where.push("c.substatus_id = ?");
+            params.push(caseSubstatusId);
+        }
+
         const whereSQL = where.length
             ? `WHERE ${where.join(" AND ")}`
             : "";
@@ -1281,8 +1330,7 @@ const getFollowups = async (req, res) => {
                 DATE_FORMAT(c.contact_date, '%Y-%m-%d') AS contact_date,
                 DATE_FORMAT(c.followup_date, '%Y-%m-%d') AS followup_date,
                 DATE_FORMAT(c.booking_date, '%Y-%m-%d') AS booking_date,
-                c.assigned_to,
-                u.full_name AS assigned_to_name,
+                
                 c.phone_number,
                 c.customer_voice,
                 c.updated_by_name,
@@ -1292,8 +1340,7 @@ const getFollowups = async (req, res) => {
                 ON s.id = c.status_id
              LEFT JOIN call_case_substatuses ss
                 ON ss.id = c.substatus_id
-             LEFT JOIN users u
-                ON u.id = c.assigned_to
+             
              ${whereSQL}
              ORDER BY c.updated_at DESC, c.id DESC
              LIMIT ? OFFSET ?`,
@@ -1330,73 +1377,6 @@ const getFollowups = async (req, res) => {
 };
 
 
-// ADMIN: ASSIGN A RECORD TO A USER
-const assignFollowup = async (req, res) => {
-    try {
-        const id = Number(req.params.id);
-        const userId = Number(req.body.userId);
-
-        if (
-            !Number.isInteger(id) ||
-            id <= 0 ||
-            !Number.isInteger(userId) ||
-            userId <= 0
-        ) {
-            return res.status(400).json({
-                success: false,
-                message: "Valid record ID and user ID are required",
-            });
-        }
-
-        const [users] = await pool.query(
-            `SELECT id, full_name
-             FROM users
-             WHERE id = ? AND is_active = 1
-             LIMIT 1`,
-            [userId]
-        );
-
-        if (!users.length) {
-            return res.status(404).json({
-                success: false,
-                message: "Active user not found",
-            });
-        }
-
-        const [result] = await pool.query(
-            `UPDATE chassis_call_cases
-             SET assigned_to = ?,
-                 updated_at = CURRENT_TIMESTAMP
-             WHERE id = ?`,
-            [userId, id]
-        );
-
-        if (!result.affectedRows) {
-            return res.status(404).json({
-                success: false,
-                message: "Record not found",
-            });
-        }
-
-        res.json({
-            success: true,
-            message: "Record assigned successfully",
-            assignedTo: {
-                id: users[0].id,
-                name: users[0].full_name,
-            },
-        });
-    } catch (error) {
-        console.error("Assign record error:", error);
-
-        res.status(500).json({
-            success: false,
-            message: "Unable to assign record",
-        });
-    }
-};
-
-
 
 module.exports = {
     getCaseStatuses,
@@ -1413,5 +1393,5 @@ module.exports = {
     // Follow-up Dashboard APIs
     getFollowupSummary,
     getFollowups,
-    assignFollowup,
+    
 };
