@@ -20,6 +20,12 @@ const {
 } = require("../controllers/callSectionController");
 
 const {
+    getTelecallerDashboard,
+} = require("../controllers/telecallerDashboardController");
+
+
+
+const {
     protect,
     authorize,
 } = require("../middleware/authMiddleware");
@@ -73,6 +79,14 @@ router.get(
 router.get("/followups/summary", protect, getFollowupSummary);
 
 router.get("/followups", protect, getFollowups);
+
+// TELECALLER DASHBOARD
+router.get(
+    "/telecaller-dashboard",
+    protect,
+
+    getTelecallerDashboard
+);
 
 
 router.get("/:chassisNumber", protect, getCallCase);

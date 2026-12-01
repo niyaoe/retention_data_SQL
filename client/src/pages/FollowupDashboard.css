@@ -898,3 +898,48 @@
   color: #999999;
   cursor: not-allowed;
 }
+
+
+
+.rd-fd-followup-date-header {
+  min-width: 155px;
+}
+
+.rd-fd-date-header-filter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.rd-fd-date-header-filter input {
+  width: 125px;
+  min-width: 0;
+  height: 25px;
+  padding: 2px 5px;
+  border: 1px solid #dedede;
+  border-radius: 3px;
+  background: #fff;
+  color: #303030;
+  font: inherit;
+  font-size: 10px;
+}
+
+.rd-fd-date-header-filter input:focus {
+  outline: none;
+  border-color: #ff5722;
+}
+
+.rd-fd-date-header-filter button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: #fff0eb;
+  color: #e64a19;
+  cursor: pointer;
+}

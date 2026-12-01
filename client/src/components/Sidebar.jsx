@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 
@@ -10,6 +9,7 @@ import {
   FiShoppingBag,
   FiLayers,
   FiPhoneCall,
+  FiBarChart2,
   FiChevronDown,
   FiChevronRight,
   FiChevronLeft,
@@ -25,17 +25,11 @@ import {
 
 import "./Sidebar.css";
 
-function Sidebar({
-  user,
-  collapsed,
-  mobileOpen,
-  onClose,
-  onToggle,
-}) {
+function Sidebar({ user, collapsed, mobileOpen, onClose, onToggle }) {
   const location = useLocation();
 
   const [importsOpen, setImportsOpen] = useState(
-    location.pathname.includes("-import")
+    location.pathname.includes("-import"),
   );
 
   const [managementOpen, setManagementOpen] = useState(
@@ -44,7 +38,7 @@ function Sidebar({
       "/model-management",
       "/users",
       "/branches",
-    ].includes(location.pathname)
+    ].includes(location.pathname),
   );
 
   const menuItems = [
@@ -82,6 +76,18 @@ function Sidebar({
       title: "Follow-up Dashboard",
       path: "/followups",
       icon: <FiPhoneCall />,
+      roles: ["admin", "user"],
+    },
+    {
+      title: "Branch Status",
+      path: "/telecaller-dashboard",
+      icon: <FiBarChart2 />,
+      roles: ["admin", "user"],
+    },
+    {
+      title: "Telecaller Performance",
+      path: "/telecaller-calls",
+      icon: <FiUsers />,
       roles: ["admin", "user"],
     },
   ];
@@ -135,15 +141,15 @@ function Sidebar({
   ];
 
   const visibleItems = menuItems.filter((item) =>
-    item.roles.includes(user?.role)
+    item.roles.includes(user?.role),
   );
 
   const visibleImports = importItems.filter((item) =>
-    item.roles.includes(user?.role)
+    item.roles.includes(user?.role),
   );
 
   const visibleManagement = managementItems.filter((item) =>
-    item.roles.includes(user?.role)
+    item.roles.includes(user?.role),
   );
 
   const sidebarClasses = [
@@ -165,19 +171,11 @@ function Sidebar({
       }
     >
       <span className="rd-kit-sidebar-icon">{item.icon}</span>
-      <span className="rd-kit-sidebar-link-text">
-        {item.title}
-      </span>
+      <span className="rd-kit-sidebar-link-text">{item.title}</span>
     </NavLink>
   );
 
-  const renderGroup = ({
-    title,
-    icon,
-    items,
-    isOpen,
-    onToggle: toggle,
-  }) => {
+  const renderGroup = ({ title, icon, items, isOpen, onToggle: toggle }) => {
     if (!items.length) return null;
 
     return (
@@ -199,13 +197,9 @@ function Sidebar({
           title={collapsed ? title : ""}
           aria-expanded={isOpen}
         >
-          <span className="rd-kit-sidebar-icon">
-            {icon}
-          </span>
+          <span className="rd-kit-sidebar-icon">{icon}</span>
 
-          <span className="rd-kit-sidebar-link-text">
-            {title}
-          </span>
+          <span className="rd-kit-sidebar-link-text">{title}</span>
 
           {!collapsed && (
             <span className="rd-kit-sidebar-group-arrow">
@@ -215,9 +209,7 @@ function Sidebar({
         </button>
 
         {!collapsed && isOpen && (
-          <div className="rd-kit-sidebar-submenu">
-            {items.map(renderLink)}
-          </div>
+          <div className="rd-kit-sidebar-submenu">{items.map(renderLink)}</div>
         )}
       </div>
     );
@@ -258,9 +250,7 @@ function Sidebar({
 
       {/* MENU */}
       <div className="rd-kit-sidebar-menu">
-        <div className="rd-kit-sidebar-label">
-          NAVIGATION
-        </div>
+        <div className="rd-kit-sidebar-label">NAVIGATION</div>
 
         <nav className="rd-kit-sidebar-nav">
           {visibleItems.map(renderLink)}
@@ -296,9 +286,7 @@ function Sidebar({
           </div>
         </div>
 
-        <div className="rd-kit-sidebar-version">
-          RETENTION DATA SYSTEM
-        </div>
+        <div className="rd-kit-sidebar-version">RETENTION DATA SYSTEM</div>
       </div>
     </aside>
   );

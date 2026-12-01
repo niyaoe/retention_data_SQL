@@ -1236,6 +1236,33 @@ const getFollowups = async (req, res) => {
             });
         }
 
+        const followupDate = req.query.followupDate || null;
+
+        if (followupDate) {
+            const isValidFollowupDate = /^\d{4}-\d{2}-\d{2}$/.test(followupDate);
+
+            if (!isValidFollowupDate) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid follow-up date",
+                });
+            }
+
+            const [year, month, day] = followupDate.split("-").map(Number);
+            const parsedDate = new Date(Date.UTC(year, month - 1, day));
+
+            if (
+                parsedDate.getUTCFullYear() !== year ||
+                parsedDate.getUTCMonth() !== month - 1 ||
+                parsedDate.getUTCDate() !== day
+            ) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid follow-up date",
+                });
+            }
+        }
+
 
 
         const where = [];
@@ -1314,6 +1341,12 @@ const getFollowups = async (req, res) => {
             params.push(caseSubstatusId);
         }
 
+        // FOLLOW-UP DATE FILTER
+        if (followupDate) {
+            where.push("c.followup_date = ?");
+            params.push(followupDate);
+        }
+
         const whereSQL = where.length
             ? `WHERE ${where.join(" AND ")}`
             : "";
@@ -1358,7 +1391,10 @@ LEFT JOIN branch_master ub
 
 ${whereSQL}
 
-ORDER BY c.updated_at DESC, c.id DESC
+ORDER BY
+    c.followup_date IS NULL ASC,
+    c.followup_date ASC,
+    c.id ASC
 LIMIT ? OFFSET ?
 `,
             [...params, limit, offset]

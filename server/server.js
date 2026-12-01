@@ -33,6 +33,7 @@ const {
 } = require("./services/dmsRetailAutoSyncService");
 const serviceActionRoutes = require("./routes/serviceActionRoutes");
 const callSectionRoutes = require("./routes/callSectionRoutes");
+const telecallerCallsRoutes = require("./routes/telecallerCallsRoutes");
 
 const app = express();
 
@@ -66,6 +67,10 @@ app.use("/api/dms-retail", dmsRetailRoutes);
 app.use("/api/service-api-sync", serviceApiSyncRoutes);
 app.use("/api/service-action", serviceActionRoutes);
 app.use("/api/call-section", callSectionRoutes);
+app.use(
+  "/api/telecaller-calls",
+  telecallerCallsRoutes
+);
 
 
 const PORT = process.env.PORT || 5000;

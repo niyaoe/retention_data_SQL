@@ -19,6 +19,8 @@ import ServiceAction from "./pages/ServiceAction";
 import ServiceActionExcelImport from "./pages/ServiceActionExcelImport";
 import CaseStatusManagement from "./pages/CaseStatusManagement";
 import FollowupDashboard from "./pages/FollowupDashboard";
+import TelecallerDashboard from "./pages/TelecallerDashboard";
+import TelecallerCalls from "./pages/TelecallerCalls";
 
 function AdminOnly({ children }) {
   const { user } = useOutletContext();
@@ -102,6 +104,13 @@ function App() {
             }
           />
           <Route path="/followups" element={<FollowupDashboard />} />
+
+          <Route
+            path="/telecaller-dashboard"
+            element={<TelecallerDashboard />}
+          />
+          
+          <Route path="/telecaller-calls" element={<TelecallerCalls />} />
 
           <Route path="/users" element={<UserManagement />} />
 

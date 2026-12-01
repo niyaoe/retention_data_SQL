@@ -68,6 +68,8 @@ function FollowupDashboard() {
   const [caseStatusId, setCaseStatusId] = useState("");
   const [caseSubstatusId, setCaseSubstatusId] = useState("");
 
+  const [followupDateFilter, setFollowupDateFilter] = useState("");
+
   const substatusCache = useRef({});
 
   // LOAD SUMMARY
@@ -100,6 +102,10 @@ function FollowupDashboard() {
       limit: PAGE_LIMIT,
       view,
     };
+
+    if (followupDateFilter) {
+      params.followupDate = followupDateFilter;
+    }
 
     if (view === "open" && statusFilter) {
       params.status = statusFilter;
@@ -137,6 +143,7 @@ function FollowupDashboard() {
     updatedBy,
     caseStatusId,
     caseSubstatusId,
+    followupDateFilter,
   ]);
 
   // LOAD ACTIVE CASE STATUSES
@@ -503,7 +510,36 @@ function FollowupDashboard() {
                 <th className="number-col">#</th>
                 <th>Chassis Number</th>
                 <th>Contact Date</th>
-                <th>Follow-up Date</th>
+                <th className="rd-fd-followup-date-header">
+                  <div className="rd-fd-date-header-filter">
+                    <span>Follow-up Date</span>
+
+                    <input
+                      type="date"
+                      value={followupDateFilter}
+                      onChange={(e) => {
+                        setFollowupDateFilter(e.target.value);
+                        setPage(1);
+                      }}
+                      title="Filter by follow-up date"
+                      aria-label="Filter by follow-up date"
+                    />
+
+                    {followupDateFilter && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFollowupDateFilter("");
+                          setPage(1);
+                        }}
+                        title="Clear date filter"
+                        aria-label="Clear follow-up date filter"
+                      >
+                        <FiX />
+                      </button>
+                    )}
+                  </div>
+                </th>
                 <th>Booking Date</th>
                 <th>Called By</th>
                 <th>Customer Voice</th>

@@ -435,6 +435,10 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
 
   const handleSaveCall = async (e) => {
     e.preventDefault();
+    if (callForm.callStatus === "Follow-up" && !callForm.followupDate) {
+      setCallError("Please select a Follow-up Date.");
+      return;
+    }
 
     try {
       setSavingCall(true);
@@ -838,7 +842,12 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
                         </div>
 
                         <div className="rd-k44-field">
-                          <label htmlFor="rdFollowupDate">Follow-up Date</label>
+                          <label htmlFor="rdFollowupDate">
+                            Follow-up Date
+                            {callForm.callStatus === "Follow-up" && (
+                              <span style={{ color: "#e64a19" }}> *</span>
+                            )}
+                          </label>
 
                           <input
                             id="rdFollowupDate"
@@ -846,6 +855,7 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
                             name="followupDate"
                             value={callForm.followupDate}
                             onChange={handleCallChange}
+                            required={callForm.callStatus === "Follow-up"}
                           />
                         </div>
 
