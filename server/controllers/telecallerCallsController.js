@@ -53,77 +53,108 @@ const getTelecallerCallsSummary = async (req, res) => {
             queryParams.push(...branchIds);
         }
 
+
         const sql = `
-            SELECT
-                u.id AS user_id,
-                u.full_name AS telecaller,
-                u.username,
+    SELECT
+        u.id AS user_id,
+        u.full_name AS telecaller,
+        u.username,
 
-                u.branch_id,
-                b.branch_name,
-                b.branch_short,
+        u.branch_id,
+        b.branch_name,
+        b.branch_short,
 
-                COUNT(h.id) AS total_calls,
+        COUNT(h.id) AS total_calls,
 
-                COALESCE(
-                    SUM(
-                        CASE
-                            WHEN h.new_contact_date >= CURDATE()
-                             AND h.new_contact_date < CURDATE() + INTERVAL 1 DAY
-                            THEN 1 ELSE 0
-                        END
-                    ),
-                    0
-                ) AS today_calls,
+        COALESCE(
+            SUM(
+                CASE
+                    WHEN h.updated_at >= CURDATE()
+                     AND h.updated_at < CURDATE() + INTERVAL 1 DAY
+                     AND NOT EXISTS (
+                         SELECT 1
+                         FROM chassis_call_history old_h
+                         WHERE old_h.case_id = h.case_id
+                           AND CAST(old_h.updated_by AS UNSIGNED) = u.id
+                           AND old_h.updated_at < CURDATE()
+                           AND old_h.new_contact_date IS NOT NULL
+                           AND (
+                               JSON_CONTAINS(old_h.changed_fields, '"status"')
+                               OR JSON_CONTAINS(old_h.changed_fields, '"substatus"')
+                               OR JSON_CONTAINS(old_h.changed_fields, '"callStatus"')
+                               OR JSON_CONTAINS(old_h.changed_fields, '"contactDate"')
+                           )
+                           AND COALESCE(old_h.new_status, '') <> 'Call Not Connected'
+                     )
+                    THEN 1
+                    ELSE 0
+                END
+            ),
+            0
+        ) AS today_fresh_calls,
 
-                COALESCE(
-                    SUM(
-                        CASE
-                            WHEN h.new_contact_date >= DATE_FORMAT(
-                                CURDATE(), '%Y-%m-01'
-                            )
-                            AND h.new_contact_date < DATE_FORMAT(
-                                CURDATE() + INTERVAL 1 MONTH, '%Y-%m-01'
-                            )
-                            THEN 1 ELSE 0
-                        END
-                    ),
-                    0
-                ) AS this_month_calls
+        COALESCE(
+            SUM(
+                CASE
+                    WHEN h.updated_at >= CURDATE()
+                     AND h.updated_at < CURDATE() + INTERVAL 1 DAY
+                    THEN 1
+                    ELSE 0
+                END
+            ),
+            0
+        ) AS today_total_calls,
 
-            FROM users u
+        COALESCE(
+            SUM(
+                CASE
+                    WHEN h.new_contact_date >= DATE_FORMAT(
+                        CURDATE(), '%Y-%m-01'
+                    )
+                    AND h.new_contact_date < DATE_FORMAT(
+                        CURDATE() + INTERVAL 1 MONTH, '%Y-%m-01'
+                    )
+                    THEN 1
+                    ELSE 0
+                END
+            ),
+            0
+        ) AS this_month_calls
 
-            LEFT JOIN branch_master b
-                ON b.id = u.branch_id
+    FROM users u
 
-            LEFT JOIN chassis_call_history h
-                ON u.id = CAST(h.updated_by AS UNSIGNED)
+    LEFT JOIN branch_master b
+        ON b.id = u.branch_id
 
-                AND h.new_contact_date IS NOT NULL
+    LEFT JOIN chassis_call_history h
+        ON u.id = CAST(h.updated_by AS UNSIGNED)
 
-                AND (
-                    JSON_CONTAINS(h.changed_fields, '"status"')
-                    OR JSON_CONTAINS(h.changed_fields, '"substatus"')
-                    OR JSON_CONTAINS(h.changed_fields, '"callStatus"')
-                    OR JSON_CONTAINS(h.changed_fields, '"contactDate"')
-                )
+        AND h.new_contact_date IS NOT NULL
 
-                AND COALESCE(h.new_status, '') <> 'Call Not Connected'
+        AND (
+            JSON_CONTAINS(h.changed_fields, '"status"')
+            OR JSON_CONTAINS(h.changed_fields, '"substatus"')
+            OR JSON_CONTAINS(h.changed_fields, '"callStatus"')
+            OR JSON_CONTAINS(h.changed_fields, '"contactDate"')
+        )
 
-            WHERE ${conditions.join(" AND ")}
+        AND COALESCE(h.new_status, '') <> 'Call Not Connected'
 
-            GROUP BY
-                u.id,
-                u.full_name,
-                u.username,
-                u.branch_id,
-                b.branch_name,
-                b.branch_short
+    WHERE ${conditions.join(" AND ")}
 
-            ORDER BY
-                total_calls DESC,
-                u.full_name ASC
-        `;
+    GROUP BY
+        u.id,
+        u.full_name,
+        u.username,
+        u.branch_id,
+        b.branch_name,
+        b.branch_short
+
+    ORDER BY
+        total_calls DESC,
+        u.full_name ASC
+`;
+
 
         const [rows] = await pool.query(sql, queryParams);
 
@@ -136,7 +167,8 @@ const getTelecallerCallsSummary = async (req, res) => {
             branchName: row.branch_name || "-",
             branchShort: row.branch_short || "-",
 
-            todayCalls: Number(row.today_calls) || 0,
+            todayFreshCalls: Number(row.today_fresh_calls) || 0,
+            todayTotalCalls: Number(row.today_total_calls) || 0,
             thisMonthCalls: Number(row.this_month_calls) || 0,
             totalCalls: Number(row.total_calls) || 0,
         }));
@@ -144,14 +176,16 @@ const getTelecallerCallsSummary = async (req, res) => {
         // Grand totals (for normal users, these are their own totals)
         const totals = telecallers.reduce(
             (acc, user) => {
-                acc.todayCalls += user.todayCalls;
+                acc.todayFreshCalls += user.todayFreshCalls;
+                acc.todayTotalCalls += user.todayTotalCalls;
                 acc.thisMonthCalls += user.thisMonthCalls;
                 acc.totalCalls += user.totalCalls;
 
                 return acc;
             },
             {
-                todayCalls: 0,
+                todayFreshCalls: 0,
+                todayTotalCalls: 0,
                 thisMonthCalls: 0,
                 totalCalls: 0,
             }

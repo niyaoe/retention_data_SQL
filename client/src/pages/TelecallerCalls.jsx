@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import {
@@ -8,6 +9,7 @@ import {
   FiAlertCircle,
   FiX,
   FiCalendar,
+  FiUserPlus,
 } from "react-icons/fi";
 
 import api from "../services/api";
@@ -18,8 +20,10 @@ function TelecallerCalls() {
   const isAdmin = user?.role === "admin";
 
   const [data, setData] = useState([]);
+
   const [totals, setTotals] = useState({
-    todayCalls: 0,
+    todayFreshCalls: 0,
+    todayTotalCalls: 0,
     thisMonthCalls: 0,
     totalCalls: 0,
   });
@@ -45,25 +49,25 @@ function TelecallerCalls() {
       const query = params.toString();
 
       const response = await api.get(
-        `/telecaller-calls${query ? `?${query}` : ""}`,
+        `/telecaller-calls${query ? `?${query}` : ""}`
       );
 
       setData(response.data.telecallers || []);
 
-      setTotals(
-        response.data.totals || {
-          todayCalls: 0,
-          thisMonthCalls: 0,
-          totalCalls: 0,
-        },
-      );
+      setTotals({
+        todayFreshCalls: Number(response.data.totals?.todayFreshCalls) || 0,
+        todayTotalCalls: Number(response.data.totals?.todayTotalCalls) || 0,
+        thisMonthCalls: Number(response.data.totals?.thisMonthCalls) || 0,
+        totalCalls: Number(response.data.totals?.totalCalls) || 0,
+      });
 
       setBranches(response.data.branches || []);
     } catch (err) {
       console.error(err);
 
       setError(
-        err.response?.data?.message || "Unable to load telecaller performance",
+        err.response?.data?.message ||
+          "Unable to load telecaller performance"
       );
     } finally {
       setLoading(false);
@@ -78,7 +82,7 @@ function TelecallerCalls() {
     setBranchIds((previous) =>
       previous.includes(String(id))
         ? previous.filter((item) => item !== String(id))
-        : [...previous, String(id)],
+        : [...previous, String(id)]
     );
   };
 
@@ -86,7 +90,7 @@ function TelecallerCalls() {
     setBranchIds(
       branchIds.length === branches.length
         ? []
-        : branches.map((branch) => String(branch.id)),
+        : branches.map((branch) => String(branch.id))
     );
   };
 
@@ -157,14 +161,26 @@ function TelecallerCalls() {
 
       {/* SUMMARY */}
       <div className="rd-tpc-summary">
+
+        <div className="rd-tpc-stat fresh">
+          <div className="rd-tpc-stat-icon">
+            <FiUserPlus />
+          </div>
+
+          <div className="rd-tpc-stat-info">
+            <span>Today Fresh Calls</span>
+            <strong>{totals.todayFreshCalls}</strong>
+          </div>
+        </div>
+
         <div className="rd-tpc-stat today">
           <div className="rd-tpc-stat-icon">
             <FiPhoneCall />
           </div>
 
           <div className="rd-tpc-stat-info">
-            <span>Today Calls</span>
-            <strong>{totals.todayCalls}</strong>
+            <span>Today Total Calls</span>
+            <strong>{totals.todayTotalCalls}</strong>
           </div>
         </div>
 
@@ -189,10 +205,12 @@ function TelecallerCalls() {
             <strong>{totals.totalCalls}</strong>
           </div>
         </div>
+
       </div>
 
       {/* MAIN WORKSPACE */}
       <div className="rd-tpc-workspace">
+
         {/* TOOLBAR */}
         <div className="rd-tpc-toolbar">
           <div className="rd-tpc-toolbar-title">
@@ -202,7 +220,7 @@ function TelecallerCalls() {
           </div>
 
           <div className="rd-tpc-toolbar-right">
-            {/* BRANCH FILTER */}
+
             {isAdmin && (
               <>
                 <div className="rd-tpc-branch-filter">
@@ -226,6 +244,7 @@ function TelecallerCalls() {
 
                   {dropdownOpen && (
                     <div className="rd-tpc-dropdown">
+
                       <label className="rd-tpc-option select-all">
                         <input
                           type="checkbox"
@@ -237,7 +256,10 @@ function TelecallerCalls() {
 
                       <div className="rd-tpc-options-list">
                         {branches.map((branch) => (
-                          <label key={branch.id} className="rd-tpc-option">
+                          <label
+                            key={branch.id}
+                            className="rd-tpc-option"
+                          >
                             <input
                               type="checkbox"
                               checked={branchIds.includes(String(branch.id))}
@@ -301,7 +323,8 @@ function TelecallerCalls() {
                 <th className="number-col">#</th>
                 <th>Telecaller</th>
                 <th>Branch</th>
-                <th>Today Calls</th>
+                <th>Today Fresh Calls</th>
+                <th>Today Total Calls</th>
                 <th>This Month Calls</th>
                 <th>Total Calls</th>
               </tr>
@@ -310,48 +333,57 @@ function TelecallerCalls() {
             <tbody>
               {loading && !data.length ? (
                 <tr>
-                  <td colSpan={6} className="rd-tpc-empty">
+                  <td colSpan={7} className="rd-tpc-empty">
                     <FiRefreshCw className="rd-tpc-spin" />
                     Loading telecaller performance...
                   </td>
                 </tr>
               ) : data.length ? (
                 <>
-                  {data.map((user, index) => (
-                    <tr key={user.userId}>
+                  {data.map((caller, index) => (
+                    <tr key={caller.userId}>
                       <td className="number-col">{index + 1}</td>
 
                       <td className="rd-tpc-user">
-                        <strong>{user.telecaller}</strong>
-                        <small>{user.username}</small>
+                        <strong>{caller.telecaller}</strong>
+                        <small>{caller.username}</small>
                       </td>
 
                       <td>
                         <span className="rd-tpc-branch">
-                          {user.branchShort || user.branchName || "—"}
+                          {caller.branchShort || caller.branchName || "—"}
                         </span>
                       </td>
 
-                      <td className="rd-tpc-number">{user.todayCalls}</td>
+                      <td className="rd-tpc-number">
+                        {caller.todayFreshCalls}
+                      </td>
 
-                      <td className="rd-tpc-number">{user.thisMonthCalls}</td>
+                      <td className="rd-tpc-number">
+                        {caller.todayTotalCalls}
+                      </td>
+
+                      <td className="rd-tpc-number">
+                        {caller.thisMonthCalls}
+                      </td>
 
                       <td className="rd-tpc-number rd-tpc-total">
-                        {user.totalCalls}
+                        {caller.totalCalls}
                       </td>
                     </tr>
                   ))}
 
                   <tr className="rd-tpc-grand-total">
                     <td colSpan={3}>GRAND TOTAL</td>
-                    <td>{totals.todayCalls}</td>
+                    <td>{totals.todayFreshCalls}</td>
+                    <td>{totals.todayTotalCalls}</td>
                     <td>{totals.thisMonthCalls}</td>
                     <td>{totals.totalCalls}</td>
                   </tr>
                 </>
               ) : (
                 <tr>
-                  <td colSpan={6} className="rd-tpc-empty">
+                  <td colSpan={7} className="rd-tpc-empty">
                     <FiUsers />
                     No telecaller records found.
                   </td>
@@ -364,9 +396,9 @@ function TelecallerCalls() {
         {/* FOOTER */}
         <div className="rd-tpc-footer">
           <span>Showing {data.length} telecallers</span>
-
           <span>Sorted by total calls</span>
         </div>
+
       </div>
     </div>
   );
