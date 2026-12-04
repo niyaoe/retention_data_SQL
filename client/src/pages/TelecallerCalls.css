@@ -729,3 +729,273 @@
     grid-template-columns: 1fr;
   }
 }
+
+
+.rd-tpc-date-filter {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.rd-tpc-date-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rd-tpc-date-field label {
+  font-size: 10px;
+  font-weight: 600;
+  color: #777;
+}
+
+.rd-tpc-date-field input {
+  height: 32px;
+  width: 135px;
+  padding: 0 7px;
+  border: 1px solid #dedede;
+  border-radius: 4px;
+  background: #fff;
+  color: #303030;
+  font-family: inherit;
+  font-size: 11px;
+}
+
+.rd-tpc-date-field input:focus {
+  outline: none;
+  border-color: #e64a19;
+}
+
+.rd-tpc-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 900px) {
+  .rd-tpc-toolbar-right {
+    flex-wrap: wrap;
+  }
+
+  .rd-tpc-date-filter {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 600px) {
+  .rd-tpc-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rd-tpc-date-filter {
+    width: 100%;
+  }
+
+  .rd-tpc-date-field {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .rd-tpc-date-field input {
+    width: 100%;
+  }
+}
+
+
+/* =========================================
+   TELECALLER PERFORMANCE - ALIGNMENT FIX
+========================================= */
+
+/* Toolbar alignment */
+.rd-kit-telecaller-page .rd-tpc-toolbar {
+  min-height: 58px;
+  padding: 9px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.rd-kit-telecaller-page .rd-tpc-toolbar-title {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  white-space: nowrap;
+}
+
+.rd-kit-telecaller-page .rd-tpc-toolbar-right {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+/* Date filter alignment */
+.rd-kit-telecaller-page .rd-tpc-date-filter {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.rd-kit-telecaller-page .rd-tpc-date-field {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+}
+
+.rd-kit-telecaller-page .rd-tpc-date-field label {
+  height: 13px;
+  line-height: 13px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #777;
+}
+
+.rd-kit-telecaller-page .rd-tpc-date-field input {
+  width: 135px;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid #d8d8d8;
+  border-radius: 3px;
+  background: #fff;
+  color: #333;
+  font-family: inherit;
+  font-size: 11px;
+  outline: none;
+}
+
+.rd-kit-telecaller-page .rd-tpc-date-field input:focus {
+  border-color: #e64a19;
+  box-shadow: 0 0 0 2px rgba(230, 74, 25, 0.08);
+}
+
+/* Branch dropdown */
+.rd-kit-telecaller-page .rd-tpc-branch-filter {
+  flex-shrink: 0;
+}
+
+.rd-kit-telecaller-page .rd-tpc-branch-trigger {
+  height: 34px;
+  min-width: 155px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Apply and Reset */
+.rd-kit-telecaller-page .rd-tpc-apply,
+.rd-kit-telecaller-page .rd-tpc-reset {
+  height: 34px;
+  min-height: 34px;
+  padding: 0 12px;
+  flex-shrink: 0;
+}
+
+/* Table alignment */
+.rd-kit-telecaller-page .rd-tpc-table {
+  width: 100%;
+  min-width: 750px;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.rd-kit-telecaller-page .rd-tpc-table th,
+.rd-kit-telecaller-page .rd-tpc-table td {
+  vertical-align: middle;
+}
+
+.rd-kit-telecaller-page .rd-tpc-table th:nth-child(1),
+.rd-kit-telecaller-page .rd-tpc-table td:nth-child(1) {
+  width: 48px;
+  text-align: center;
+}
+
+.rd-kit-telecaller-page .rd-tpc-table th:nth-child(2),
+.rd-kit-telecaller-page .rd-tpc-table td:nth-child(2) {
+  width: 29%;
+  text-align: left;
+}
+
+.rd-kit-telecaller-page .rd-tpc-table th:nth-child(3),
+.rd-kit-telecaller-page .rd-tpc-table td:nth-child(3) {
+  width: 12%;
+  text-align: left;
+}
+
+.rd-kit-telecaller-page .rd-tpc-table th:nth-child(n + 4),
+.rd-kit-telecaller-page .rd-tpc-table td:nth-child(n + 4) {
+  width: 17%;
+  text-align: center;
+}
+
+/* Grand Total - fixed alignment */
+.rd-kit-telecaller-page .rd-tpc-table tfoot {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+}
+
+.rd-kit-telecaller-page .rd-tpc-grand-total td {
+  height: 42px;
+  padding: 10px 11px;
+  background: #fff0e7;
+  color: #e64a19;
+  font-size: 11px;
+  font-weight: 800;
+  text-align: center;
+  border-top: 1px solid #f4c5b2;
+  border-bottom: none;
+}
+
+.rd-kit-telecaller-page .rd-tpc-grand-total td:first-child {
+  text-align: left;
+  padding-left: 12px;
+}
+
+/* Keep table header visible */
+.rd-kit-telecaller-page .rd-tpc-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #eeeeee;
+}
+
+/* Responsive toolbar */
+@media (max-width: 1100px) {
+  .rd-kit-telecaller-page .rd-tpc-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .rd-kit-telecaller-page .rd-tpc-toolbar-right {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 600px) {
+  .rd-kit-telecaller-page .rd-tpc-toolbar-right {
+    align-items: stretch;
+  }
+
+  .rd-kit-telecaller-page .rd-tpc-date-filter {
+    width: 100%;
+  }
+
+  .rd-kit-telecaller-page .rd-tpc-date-field {
+    flex: 1;
+  }
+
+  .rd-kit-telecaller-page .rd-tpc-date-field input {
+    width: 100%;
+  }
+}

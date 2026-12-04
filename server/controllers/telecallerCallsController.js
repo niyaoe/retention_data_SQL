@@ -1,6 +1,22 @@
 
 const { pool } = require("../config/db");
 
+
+const isValidDate = (value) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) {
+        return false;
+    }
+
+    const [year, month, day] = value.split("-").map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+
+    return (
+        date.getUTCFullYear() === year &&
+        date.getUTCMonth() === month - 1 &&
+        date.getUTCDate() === day
+    );
+};
+
 const getTelecallerCallsSummary = async (req, res) => {
     try {
         // Logged-in user details from authentication middleware
@@ -53,6 +69,32 @@ const getTelecallerCallsSummary = async (req, res) => {
             queryParams.push(...branchIds);
         }
 
+        const fromDate = req.query.fromDate;
+        const toDate = req.query.toDate;
+
+        if (!fromDate || !toDate) {
+            return res.status(400).json({
+                success: false,
+                message: "Both fromDate and toDate are required",
+            });
+        }
+
+        if (!isValidDate(fromDate) || !isValidDate(toDate)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid date range",
+            });
+        }
+
+        if (fromDate > toDate) {
+            return res.status(400).json({
+                success: false,
+                message: "From date cannot be after to date",
+            });
+        }
+
+
+
 
         const sql = `
     SELECT
@@ -66,17 +108,25 @@ const getTelecallerCallsSummary = async (req, res) => {
 
         COUNT(h.id) AS total_calls,
 
+        /* First-ever qualifying call for this telecaller/chassis */
         COALESCE(
             SUM(
                 CASE
-                    WHEN h.updated_at >= CURDATE()
-                     AND h.updated_at < CURDATE() + INTERVAL 1 DAY
+                    WHEN h.updated_at >= ?
+                     AND h.updated_at < DATE_ADD(?, INTERVAL 1 DAY)
+
                      AND NOT EXISTS (
                          SELECT 1
                          FROM chassis_call_history old_h
                          WHERE old_h.case_id = h.case_id
                            AND CAST(old_h.updated_by AS UNSIGNED) = u.id
-                           AND old_h.updated_at < CURDATE()
+                           AND (
+                               old_h.updated_at < h.updated_at
+                               OR (
+                                   old_h.updated_at = h.updated_at
+                                   AND old_h.id < h.id
+                               )
+                           )
                            AND old_h.new_contact_date IS NOT NULL
                            AND (
                                JSON_CONTAINS(old_h.changed_fields, '"status"')
@@ -86,40 +136,26 @@ const getTelecallerCallsSummary = async (req, res) => {
                            )
                            AND COALESCE(old_h.new_status, '') <> 'Call Not Connected'
                      )
+
                     THEN 1
                     ELSE 0
                 END
             ),
             0
-        ) AS today_fresh_calls,
+        ) AS selected_fresh_calls,
 
+        /* All qualifying activities during selected period */
         COALESCE(
             SUM(
                 CASE
-                    WHEN h.updated_at >= CURDATE()
-                     AND h.updated_at < CURDATE() + INTERVAL 1 DAY
+                    WHEN h.updated_at >= ?
+                     AND h.updated_at < DATE_ADD(?, INTERVAL 1 DAY)
                     THEN 1
                     ELSE 0
                 END
             ),
             0
-        ) AS today_total_calls,
-
-        COALESCE(
-            SUM(
-                CASE
-                    WHEN h.new_contact_date >= DATE_FORMAT(
-                        CURDATE(), '%Y-%m-01'
-                    )
-                    AND h.new_contact_date < DATE_FORMAT(
-                        CURDATE() + INTERVAL 1 MONTH, '%Y-%m-01'
-                    )
-                    THEN 1
-                    ELSE 0
-                END
-            ),
-            0
-        ) AS this_month_calls
+        ) AS selected_total_calls
 
     FROM users u
 
@@ -155,8 +191,16 @@ const getTelecallerCallsSummary = async (req, res) => {
         u.full_name ASC
 `;
 
+        const sqlParams = [
+            fromDate,
+            toDate,
+            fromDate,
+            toDate,
+            ...queryParams,
+        ];
 
-        const [rows] = await pool.query(sql, queryParams);
+
+        const [rows] = await pool.query(sql, sqlParams);
 
         const telecallers = rows.map((row) => ({
             userId: Number(row.user_id),
@@ -167,30 +211,26 @@ const getTelecallerCallsSummary = async (req, res) => {
             branchName: row.branch_name || "-",
             branchShort: row.branch_short || "-",
 
-            todayFreshCalls: Number(row.today_fresh_calls) || 0,
-            todayTotalCalls: Number(row.today_total_calls) || 0,
-            thisMonthCalls: Number(row.this_month_calls) || 0,
+            selectedFreshCalls: Number(row.selected_fresh_calls) || 0,
+            selectedTotalCalls: Number(row.selected_total_calls) || 0,
             totalCalls: Number(row.total_calls) || 0,
         }));
 
         // Grand totals (for normal users, these are their own totals)
         const totals = telecallers.reduce(
             (acc, user) => {
-                acc.todayFreshCalls += user.todayFreshCalls;
-                acc.todayTotalCalls += user.todayTotalCalls;
-                acc.thisMonthCalls += user.thisMonthCalls;
+                acc.selectedFreshCalls += user.selectedFreshCalls;
+                acc.selectedTotalCalls += user.selectedTotalCalls;
                 acc.totalCalls += user.totalCalls;
 
                 return acc;
             },
             {
-                todayFreshCalls: 0,
-                todayTotalCalls: 0,
-                thisMonthCalls: 0,
+                selectedFreshCalls: 0,
+                selectedTotalCalls: 0,
                 totalCalls: 0,
             }
         );
-
         // Only admins need the branch dropdown data
         let branches = [];
 
@@ -217,6 +257,11 @@ const getTelecallerCallsSummary = async (req, res) => {
             branches,
             telecallers,
             totals,
+            filters: {
+                fromDate,
+                toDate,
+                branchIds,
+            },
         });
 
     } catch (error) {

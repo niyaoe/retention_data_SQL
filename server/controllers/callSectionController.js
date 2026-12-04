@@ -976,37 +976,46 @@ const getCallCaseHistory = async (req, res) => {
         const offset = (page - 1) * limit;
 
         const [history] = await pool.query(
-            `SELECT
-        id,
-        chassis_number,
-        old_status,
-        new_status,
-        old_substatus,
-        new_substatus,
-        old_call_status,
-        new_call_status,
-        old_contact_date,
-        new_contact_date,
-        old_followup_date,
-        new_followup_date,
-        old_booking_date,
-        new_booking_date,
-        old_phone_number,
-        new_phone_number,
-        old_pincode,
-        new_pincode,
-        old_customer_voice,
-        new_customer_voice,
-        changed_fields,
-        updated_by,
-        updated_by_name,
-        updated_at
-      FROM chassis_call_history
-      WHERE chassis_number = ?
-      ORDER BY updated_at DESC, id DESC
-      LIMIT ? OFFSET ?`,
-            [chassisNumber, limit, offset]
-        );
+  `
+  SELECT
+      id,
+      chassis_number,
+
+      old_status,
+      new_status,
+      old_substatus,
+      new_substatus,
+      old_call_status,
+      new_call_status,
+
+      DATE_FORMAT(old_contact_date, '%Y-%m-%d') AS old_contact_date,
+      DATE_FORMAT(new_contact_date, '%Y-%m-%d') AS new_contact_date,
+
+      DATE_FORMAT(old_followup_date, '%Y-%m-%d') AS old_followup_date,
+      DATE_FORMAT(new_followup_date, '%Y-%m-%d') AS new_followup_date,
+
+      DATE_FORMAT(old_booking_date, '%Y-%m-%d') AS old_booking_date,
+      DATE_FORMAT(new_booking_date, '%Y-%m-%d') AS new_booking_date,
+
+      old_phone_number,
+      new_phone_number,
+      old_pincode,
+      new_pincode,
+      old_customer_voice,
+      new_customer_voice,
+
+      changed_fields,
+      updated_by,
+      updated_by_name,
+      updated_at
+
+  FROM chassis_call_history
+  WHERE chassis_number = ?
+  ORDER BY updated_at DESC, id DESC
+  LIMIT ? OFFSET ?
+  `,
+  [chassisNumber, limit, offset]
+);
 
         const [countRows] = await pool.query(
             `SELECT COUNT(*) AS total
