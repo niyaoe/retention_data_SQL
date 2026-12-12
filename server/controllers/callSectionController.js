@@ -976,10 +976,11 @@ const getCallCaseHistory = async (req, res) => {
         const offset = (page - 1) * limit;
 
         const [history] = await pool.query(
-  `
+            `
   SELECT
       id,
       chassis_number,
+      call_type,
 
       old_status,
       new_status,
@@ -1014,8 +1015,8 @@ const getCallCaseHistory = async (req, res) => {
   ORDER BY updated_at DESC, id DESC
   LIMIT ? OFFSET ?
   `,
-  [chassisNumber, limit, offset]
-);
+            [chassisNumber, limit, offset]
+        );
 
         const [countRows] = await pool.query(
             `SELECT COUNT(*) AS total
@@ -1043,6 +1044,8 @@ const getCallCaseHistory = async (req, res) => {
         });
     }
 };
+
+
 
 
 
@@ -1440,6 +1443,1029 @@ LIMIT ? OFFSET ?
 
 
 
+
+// ======================================================
+// WELCOME CALL APIs
+// ======================================================
+
+// GET ACTIVE WELCOME STATUSES
+const getWelcomeStatuses = async (req, res) => {
+    try {
+        const [statuses] = await pool.query(`
+            SELECT id, status_name, is_active
+            FROM welcome_call_statuses
+            WHERE is_active = 1
+            ORDER BY status_name
+        `);
+
+        res.json({ success: true, statuses });
+    } catch (error) {
+        console.error("Get welcome statuses error:", error);
+        res.status(500).json({
+            success: false,
+            message: "Unable to load welcome statuses",
+        });
+    }
+};
+
+// GET WELCOME SUBSTATUSES
+const getWelcomeSubstatuses = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        const [substatuses] = await pool.query(`
+            SELECT id, status_id, substatus_name, is_active
+            FROM welcome_call_substatuses
+            WHERE status_id = ? AND is_active = 1
+            ORDER BY substatus_name
+        `, [id]);
+
+        res.json({ success: true, substatuses });
+    } catch (error) {
+        console.error("Get welcome substatuses error:", error);
+        res.status(500).json({
+            success: false,
+            message: "Unable to load welcome substatuses",
+        });
+    }
+};
+
+// ADMIN: GET ALL WELCOME STATUSES AND SUBSTATUSES
+const getAdminWelcomeStatuses = async (req, res) => {
+    try {
+        const [[statuses], [substatuses]] = await Promise.all([
+            pool.query(`
+                SELECT id, status_name, is_active, created_at
+                FROM welcome_call_statuses
+                ORDER BY status_name
+            `),
+            pool.query(`
+                SELECT id, status_id, substatus_name, is_active, created_at
+                FROM welcome_call_substatuses
+                ORDER BY substatus_name
+            `),
+        ]);
+
+        res.json({ success: true, statuses, substatuses });
+    } catch (error) {
+        console.error("Get admin welcome statuses error:", error);
+        res.status(500).json({
+            success: false,
+            message: "Unable to load welcome status management",
+        });
+    }
+};
+
+// CREATE WELCOME STATUS
+const createWelcomeStatus = async (req, res) => {
+    try {
+        const name = String(req.body.statusName || "").trim();
+
+        if (!name) {
+            return res.status(400).json({
+                success: false,
+                message: "Welcome status name is required",
+            });
+        }
+
+        const [existing] = await pool.query(`
+            SELECT id FROM welcome_call_statuses
+            WHERE LOWER(status_name) = LOWER(?)
+            LIMIT 1
+        `, [name]);
+
+        if (existing.length) {
+            return res.status(409).json({
+                success: false,
+                message: "This welcome status already exists",
+            });
+        }
+
+        const [result] = await pool.query(`
+            INSERT INTO welcome_call_statuses (status_name, created_by)
+            VALUES (?, ?)
+        `, [name, String(req.user.id)]);
+
+        res.status(201).json({
+            success: true,
+            message: "Welcome status created",
+            status: { id: result.insertId, status_name: name },
+        });
+    } catch (error) {
+        console.error("Create welcome status error:", error);
+        res.status(500).json({
+            success: false,
+            message: "Unable to create welcome status",
+        });
+    }
+};
+
+// UPDATE / ACTIVATE / DEACTIVATE WELCOME STATUS
+const updateWelcomeStatus = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { statusName, isActive } = req.body;
+
+        if (statusName === undefined && isActive === undefined) {
+            return res.status(400).json({
+                success: false,
+                message: "Nothing to update",
+            });
+        }
+
+        const [rows] = await pool.query(
+            "SELECT id FROM welcome_call_statuses WHERE id = ?",
+            [id]
+        );
+
+        if (!rows.length) {
+            return res.status(404).json({
+                success: false,
+                message: "Welcome status not found",
+            });
+        }
+
+        const updates = [];
+        const values = [];
+
+        if (statusName !== undefined) {
+            const name = String(statusName).trim();
+
+            if (!name) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Status name cannot be empty",
+                });
+            }
+
+            const [duplicate] = await pool.query(`
+                SELECT id FROM welcome_call_statuses
+                WHERE LOWER(status_name) = LOWER(?) AND id <> ?
+                LIMIT 1
+            `, [name, id]);
+
+            if (duplicate.length) {
+                return res.status(409).json({
+                    success: false,
+                    message: "This welcome status already exists",
+                });
+            }
+
+            updates.push("status_name = ?");
+            values.push(name);
+        }
+
+        if (isActive !== undefined) {
+            if (![0, 1, true, false].includes(isActive)) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid active status",
+                });
+            }
+
+            updates.push("is_active = ?");
+            values.push(isActive ? 1 : 0);
+        }
+
+        values.push(id);
+
+        await pool.query(
+            `UPDATE welcome_call_statuses
+             SET ${updates.join(", ")}
+             WHERE id = ?`,
+            values
+        );
+
+        res.json({
+            success: true,
+            message: "Welcome status updated",
+        });
+    } catch (error) {
+        console.error("Update welcome status error:", error);
+        res.status(500).json({
+            success: false,
+            message: "Unable to update welcome status",
+        });
+    }
+};
+
+// CREATE WELCOME SUBSTATUS
+const createWelcomeSubstatus = async (req, res) => {
+    try {
+        const { statusId, substatusName } = req.body;
+        const name = String(substatusName || "").trim();
+
+        if (!statusId || !name) {
+            return res.status(400).json({
+                success: false,
+                message: "Status and substatus name are required",
+            });
+        }
+
+        const [statuses] = await pool.query(`
+            SELECT id FROM welcome_call_statuses
+            WHERE id = ? AND is_active = 1
+        `, [statusId]);
+
+        if (!statuses.length) {
+            return res.status(400).json({
+                success: false,
+                message: "Active welcome status not found",
+            });
+        }
+
+        const [existing] = await pool.query(`
+            SELECT id FROM welcome_call_substatuses
+            WHERE status_id = ?
+              AND LOWER(substatus_name) = LOWER(?)
+            LIMIT 1
+        `, [statusId, name]);
+
+        if (existing.length) {
+            return res.status(409).json({
+                success: false,
+                message: "This welcome substatus already exists",
+            });
+        }
+
+        const [result] = await pool.query(`
+            INSERT INTO welcome_call_substatuses
+                (status_id, substatus_name, created_by)
+            VALUES (?, ?, ?)
+        `, [statusId, name, String(req.user.id)]);
+
+        res.status(201).json({
+            success: true,
+            message: "Welcome substatus created",
+            substatus: {
+                id: result.insertId,
+                status_id: statusId,
+                substatus_name: name,
+            },
+        });
+    } catch (error) {
+        console.error("Create welcome substatus error:", error);
+        res.status(500).json({
+            success: false,
+            message: "Unable to create welcome substatus",
+        });
+    }
+};
+
+// UPDATE / ACTIVATE / DEACTIVATE WELCOME SUBSTATUS
+const updateWelcomeSubstatus = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { substatusName, isActive } = req.body;
+
+        const [rows] = await pool.query(`
+            SELECT id, status_id
+            FROM welcome_call_substatuses
+            WHERE id = ?
+        `, [id]);
+
+        if (!rows.length) {
+            return res.status(404).json({
+                success: false,
+                message: "Welcome substatus not found",
+            });
+        }
+
+        if (substatusName === undefined && isActive === undefined) {
+            return res.status(400).json({
+                success: false,
+                message: "Nothing to update",
+            });
+        }
+
+        const updates = [];
+        const values = [];
+
+        if (substatusName !== undefined) {
+            const name = String(substatusName).trim();
+
+            if (!name) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Substatus name cannot be empty",
+                });
+            }
+
+            const [duplicate] = await pool.query(`
+                SELECT id FROM welcome_call_substatuses
+                WHERE status_id = ?
+                  AND LOWER(substatus_name) = LOWER(?)
+                  AND id <> ?
+                LIMIT 1
+            `, [rows[0].status_id, name, id]);
+
+            if (duplicate.length) {
+                return res.status(409).json({
+                    success: false,
+                    message: "This welcome substatus already exists",
+                });
+            }
+
+            updates.push("substatus_name = ?");
+            values.push(name);
+        }
+
+        if (isActive !== undefined) {
+            if (![0, 1, true, false].includes(isActive)) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid active status",
+                });
+            }
+
+            updates.push("is_active = ?");
+            values.push(isActive ? 1 : 0);
+        }
+
+        values.push(id);
+
+        await pool.query(
+            `UPDATE welcome_call_substatuses
+             SET ${updates.join(", ")}
+             WHERE id = ?`,
+            values
+        );
+
+        res.json({
+            success: true,
+            message: "Welcome substatus updated",
+        });
+    } catch (error) {
+        console.error("Update welcome substatus error:", error);
+        res.status(500).json({
+            success: false,
+            message: "Unable to update welcome substatus",
+        });
+    }
+};
+
+// GET CURRENT WELCOME CALL
+const getWelcomeCall = async (req, res) => {
+    try {
+        const chassisNumber = String(req.params.chassisNumber || "")
+            .trim()
+            .toUpperCase();
+
+        const [rows] = await pool.query(`
+            SELECT
+                w.id,
+                w.chassis_number,
+                w.status_id,
+                w.substatus_id,
+                s.status_name,
+                ss.substatus_name,
+                w.call_status,
+                DATE_FORMAT(w.contact_date, '%Y-%m-%d') AS contact_date,
+                DATE_FORMAT(w.followup_date, '%Y-%m-%d') AS followup_date,
+                w.phone_number,
+                w.pincode,
+                w.customer_voice,
+                w.updated_by,
+                w.updated_by_name,
+                w.updated_at
+            FROM chassis_welcome_calls w
+            LEFT JOIN welcome_call_statuses s ON s.id = w.status_id
+            LEFT JOIN welcome_call_substatuses ss ON ss.id = w.substatus_id
+            WHERE w.chassis_number = ?
+            LIMIT 1
+        `, [chassisNumber]);
+
+        res.json({
+            success: true,
+            welcomeCall: rows[0] || null,
+        });
+    } catch (error) {
+        console.error("Get welcome call error:", error);
+        res.status(500).json({
+            success: false,
+            message: "Unable to load welcome call",
+        });
+    }
+};
+
+// SAVE WELCOME CALL + SHARED HISTORY
+const saveWelcomeCall = async (req, res) => {
+    let connection;
+    let transactionStarted = false;
+
+    try {
+        const chassisNumber = String(req.params.chassisNumber || "")
+            .trim()
+            .toUpperCase();
+
+        const {
+            statusId,
+            substatusId,
+            callStatus,
+            contactDate,
+            followupDate,
+            phoneNumber,
+            pincode,
+            customerVoice,
+        } = req.body;
+
+        if (!chassisNumber) {
+            return res.status(400).json({
+                success: false,
+                message: "Chassis number is required",
+            });
+        }
+
+        const cleanStatusId = statusId ? Number(statusId) : null;
+        const cleanSubstatusId = substatusId ? Number(substatusId) : null;
+        const cleanCallStatus = String(callStatus || "").trim();
+
+        if (!["Welcome Due", "Completed"].includes(cleanCallStatus)) {
+            return res.status(400).json({
+                success: false,
+                message: "Select a valid Welcome Call status",
+            });
+        }
+
+        if (cleanSubstatusId && !cleanStatusId) {
+            return res.status(400).json({
+                success: false,
+                message: "Select Welcome Status before Substatus",
+            });
+        }
+
+        const cleanPhone = String(phoneNumber || "").replace(/\D/g, "");
+        const cleanPincode = String(pincode || "").replace(/\D/g, "");
+        const cleanVoice = String(customerVoice || "").trim() || null;
+        const cleanContactDate = contactDate || null;
+        const cleanFollowupDate = followupDate || null;
+
+        if (cleanPhone && !/^\d{10}$/.test(cleanPhone)) {
+            return res.status(400).json({
+                success: false,
+                message: "Mobile number must contain exactly 10 digits",
+            });
+        }
+
+        if (cleanPincode && !/^\d{6}$/.test(cleanPincode)) {
+            return res.status(400).json({
+                success: false,
+                message: "Pincode must contain exactly 6 digits",
+            });
+        }
+
+        const validDate = (value) => {
+            if (value === null) return true;
+            if (typeof value !== "string" ||
+                !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+
+            const [y, m, d] = value.split("-").map(Number);
+            const date = new Date(Date.UTC(y, m - 1, d));
+
+            return date.getUTCFullYear() === y &&
+                date.getUTCMonth() === m - 1 &&
+                date.getUTCDate() === d;
+        };
+
+        if (!validDate(cleanContactDate) || !validDate(cleanFollowupDate)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid contact date or follow-up date",
+            });
+        }
+
+        if (cleanCallStatus === "Welcome Due" && !cleanFollowupDate) {
+            return res.status(400).json({
+                success: false,
+                message: "Follow-up date is required for Welcome Due",
+            });
+        }
+
+        connection = await pool.getConnection();
+        await connection.beginTransaction();
+        transactionStarted = true;
+
+        // Use the existing chassis call case as the shared history parent.
+        await connection.query(`
+            INSERT IGNORE INTO chassis_call_cases (chassis_number)
+            VALUES (?)
+        `, [chassisNumber]);
+
+        const [parentRows] = await connection.query(`
+            SELECT id
+            FROM chassis_call_cases
+            WHERE chassis_number = ?
+            LIMIT 1
+            FOR UPDATE
+        `, [chassisNumber]);
+
+        if (!parentRows.length) {
+            throw new Error("Unable to create shared chassis history parent");
+        }
+
+        const caseId = parentRows[0].id;
+
+        if (cleanStatusId) {
+            const [statusRows] = await connection.query(`
+                SELECT id FROM welcome_call_statuses
+                WHERE id = ? AND is_active = 1
+            `, [cleanStatusId]);
+
+            if (!statusRows.length) {
+                await connection.rollback();
+                transactionStarted = false;
+                return res.status(400).json({
+                    success: false,
+                    message: "Selected Welcome Status is inactive or invalid",
+                });
+            }
+        }
+
+        if (cleanSubstatusId) {
+            const [subRows] = await connection.query(`
+                SELECT id FROM welcome_call_substatuses
+                WHERE id = ?
+                  AND status_id = ?
+                  AND is_active = 1
+            `, [cleanSubstatusId, cleanStatusId]);
+
+            if (!subRows.length) {
+                await connection.rollback();
+                transactionStarted = false;
+                return res.status(400).json({
+                    success: false,
+                    message: "Selected Welcome Substatus is invalid",
+                });
+            }
+        }
+
+        const [[statusRow]] = cleanStatusId
+            ? await connection.query(
+                "SELECT status_name FROM welcome_call_statuses WHERE id = ?",
+                [cleanStatusId]
+            )
+            : [[{ status_name: null }]];
+
+        const [[substatusRow]] = cleanSubstatusId
+            ? await connection.query(
+                "SELECT substatus_name FROM welcome_call_substatuses WHERE id = ?",
+                [cleanSubstatusId]
+            )
+            : [[{ substatus_name: null }]];
+
+        await connection.query(`
+            INSERT IGNORE INTO chassis_welcome_calls
+                (case_id, chassis_number)
+            VALUES (?, ?)
+        `, [caseId, chassisNumber]);
+
+        const [existingRows] = await connection.query(`
+            SELECT
+                w.*,
+                s.status_name,
+                ss.substatus_name,
+                DATE_FORMAT(w.contact_date, '%Y-%m-%d') AS old_contact_date,
+                DATE_FORMAT(w.followup_date, '%Y-%m-%d') AS old_followup_date
+            FROM chassis_welcome_calls w
+            LEFT JOIN welcome_call_statuses s ON s.id = w.status_id
+            LEFT JOIN welcome_call_substatuses ss ON ss.id = w.substatus_id
+            WHERE w.chassis_number = ?
+            LIMIT 1
+            FOR UPDATE
+        `, [chassisNumber]);
+
+        const old = existingRows[0];
+
+        const oldValues = {
+            status: old.status_name || null,
+            substatus: old.substatus_name || null,
+            callStatus: old.call_status || null,
+            contactDate: old.old_contact_date || null,
+            followupDate: old.old_followup_date || null,
+            phoneNumber: old.phone_number || null,
+            pincode: old.pincode || null,
+            customerVoice: old.customer_voice || null,
+        };
+
+        const newValues = {
+            status: statusRow?.status_name || null,
+            substatus: substatusRow?.substatus_name || null,
+            callStatus: cleanCallStatus,
+            contactDate: cleanContactDate,
+            followupDate: cleanFollowupDate,
+            phoneNumber: cleanPhone || null,
+            pincode: cleanPincode || null,
+            customerVoice: cleanVoice,
+        };
+
+        const changedFields = [];
+
+        if (old.status_id !== cleanStatusId) changedFields.push("welcomeStatus");
+        if (old.substatus_id !== cleanSubstatusId) changedFields.push("welcomeSubstatus");
+        if (oldValues.callStatus !== newValues.callStatus) changedFields.push("callStatus");
+        if (oldValues.contactDate !== newValues.contactDate) changedFields.push("contactDate");
+        if (oldValues.followupDate !== newValues.followupDate) changedFields.push("followupDate");
+        if (oldValues.phoneNumber !== newValues.phoneNumber) changedFields.push("phoneNumber");
+        if (oldValues.pincode !== newValues.pincode) changedFields.push("pincode");
+        if (oldValues.customerVoice !== newValues.customerVoice) changedFields.push("customerVoice");
+
+        const updatedBy = String(req.user.id);
+        const updatedByName = req.user.name || req.user.fullName || "Unknown";
+
+        await connection.query(`
+            UPDATE chassis_welcome_calls
+            SET
+                status_id = ?,
+                substatus_id = ?,
+                call_status = ?,
+                contact_date = ?,
+                followup_date = ?,
+                phone_number = ?,
+                pincode = ?,
+                customer_voice = ?,
+                updated_by = ?,
+                updated_by_name = ?,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+        `, [
+            cleanStatusId,
+            cleanSubstatusId,
+            cleanCallStatus,
+            cleanContactDate,
+            cleanFollowupDate,
+            cleanPhone || null,
+            cleanPincode || null,
+            cleanVoice,
+            updatedBy,
+            updatedByName,
+            old.id,
+        ]);
+
+        // Track every user who handles this Welcome Call.
+        // Keep previous users so they retain access.
+        await connection.query(
+            `
+    INSERT INTO chassis_call_case_users
+        (case_id, user_id)
+    VALUES (?, ?)
+    ON DUPLICATE KEY UPDATE
+        last_updated_at = CURRENT_TIMESTAMP
+    `,
+            [caseId, Number(req.user.id)]
+        );
+
+        if (changedFields.length) {
+            await connection.query(`
+                INSERT INTO chassis_call_history (
+                    case_id,
+                    chassis_number,
+                    call_type,
+                    old_status,
+                    new_status,
+                    old_substatus,
+                    new_substatus,
+                    old_call_status,
+                    new_call_status,
+                    old_contact_date,
+                    new_contact_date,
+                    old_followup_date,
+                    new_followup_date,
+                    old_phone_number,
+                    new_phone_number,
+                    old_pincode,
+                    new_pincode,
+                    old_customer_voice,
+                    new_customer_voice,
+                    changed_fields,
+                    updated_by,
+                    updated_by_name
+                ) VALUES (
+                    ?, ?, 'WELCOME',
+                    ?, ?, ?, ?, ?, ?,
+                    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                    ?, ?, ?
+                )
+            `, [
+                caseId,
+                chassisNumber,
+                oldValues.status,
+                newValues.status,
+                oldValues.substatus,
+                newValues.substatus,
+                oldValues.callStatus,
+                newValues.callStatus,
+                oldValues.contactDate,
+                newValues.contactDate,
+                oldValues.followupDate,
+                newValues.followupDate,
+                oldValues.phoneNumber,
+                newValues.phoneNumber,
+                oldValues.pincode,
+                newValues.pincode,
+                oldValues.customerVoice,
+                newValues.customerVoice,
+                JSON.stringify(changedFields),
+                updatedBy,
+                updatedByName,
+            ]);
+        }
+
+        await connection.commit();
+        transactionStarted = false;
+
+        res.json({
+            success: true,
+            message: "Welcome Call saved successfully",
+            changedFields,
+        });
+    } catch (error) {
+        if (connection && transactionStarted) {
+            await connection.rollback();
+        }
+
+        console.error("Save welcome call error:", error);
+        res.status(500).json({
+            success: false,
+            message: "Unable to save Welcome Call",
+        });
+    } finally {
+        if (connection) connection.release();
+    }
+};
+
+
+// ======================================================
+// WELCOME CALL FOLLOW-UP DASHBOARD
+// ======================================================
+
+// GET WELCOME FOLLOW-UP SUMMARY
+
+const getWelcomeFollowupSummary = async (req, res) => {
+    try {
+        const isAdmin = req.user.role === "admin";
+        const where = [];
+        const params = [];
+
+        // Admin can see all records or filter by a selected user.
+        if (isAdmin && req.query.updatedBy) {
+            const updatedBy = Number(req.query.updatedBy);
+
+            if (!Number.isInteger(updatedBy) || updatedBy <= 0) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid user ID",
+                });
+            }
+
+            where.push(`
+                EXISTS (
+                    SELECT 1
+                    FROM chassis_call_case_users cu
+                    WHERE cu.case_id = w.case_id
+                      AND cu.user_id = ?
+                )
+            `);
+
+            params.push(updatedBy);
+        }
+
+        // Regular users see only Welcome Calls they have handled.
+        if (!isAdmin) {
+            where.push(`
+                EXISTS (
+                    SELECT 1
+                    FROM chassis_call_case_users cu
+                    WHERE cu.case_id = w.case_id
+                      AND cu.user_id = ?
+                )
+            `);
+
+            params.push(Number(req.user.id));
+        }
+
+        const whereSQL = where.length
+            ? `WHERE ${where.join(" AND ")}`
+            : "";
+
+        const [rows] = await pool.query(
+            `
+            SELECT
+                COUNT(*) AS total,
+                COALESCE(
+                    SUM(w.call_status = 'Welcome Due'), 0
+                ) AS due,
+                COALESCE(
+                    SUM(w.call_status = 'Completed'), 0
+                ) AS completed
+            FROM chassis_welcome_calls w
+            ${whereSQL}
+            `,
+            params
+        );
+
+        const summary = rows[0];
+
+        res.json({
+            success: true,
+            summary: {
+                total: Number(summary.total),
+                due: Number(summary.due),
+                completed: Number(summary.completed),
+            },
+        });
+    } catch (error) {
+        console.error("Welcome follow-up summary error:", error);
+
+        res.status(500).json({
+            success: false,
+            message: "Unable to load Welcome Call summary",
+        });
+    }
+};
+
+
+// GET WELCOME FOLLOW-UP RECORDS
+
+const getWelcomeFollowups = async (req, res) => {
+    try {
+        const page = Math.max(
+            1,
+            parseInt(req.query.page, 10) || 1
+        );
+
+        const limit = Math.min(
+            100,
+            Math.max(1, parseInt(req.query.limit, 10) || 25)
+        );
+
+        const offset = (page - 1) * limit;
+        const view = req.query.view || "due";
+        const isAdmin = req.user.role === "admin";
+
+        if (!["due", "completed", "all"].includes(view)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid Welcome Call dashboard view",
+            });
+        }
+
+        const where = [];
+        const params = [];
+
+        // Regular users see only records they have handled.
+        if (!isAdmin) {
+            where.push(`
+                EXISTS (
+                    SELECT 1
+                    FROM chassis_call_case_users cu
+                    WHERE cu.case_id = w.case_id
+                      AND cu.user_id = ?
+                )
+            `);
+
+            params.push(Number(req.user.id));
+        }
+
+        // Admin can optionally filter by a particular user.
+        if (isAdmin && req.query.updatedBy) {
+            const updatedBy = Number(req.query.updatedBy);
+
+            if (!Number.isInteger(updatedBy) || updatedBy <= 0) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid user ID",
+                });
+            }
+
+            where.push(`
+                EXISTS (
+                    SELECT 1
+                    FROM chassis_call_case_users cu
+                    WHERE cu.case_id = w.case_id
+                      AND cu.user_id = ?
+                )
+            `);
+
+            params.push(updatedBy);
+        }
+
+        // Due / Completed filter.
+        if (view === "due") {
+            where.push("w.call_status = 'Welcome Due'");
+        } else if (view === "completed") {
+            where.push("w.call_status = 'Completed'");
+        }
+
+        const whereSQL = where.length
+            ? `WHERE ${where.join(" AND ")}`
+            : "";
+
+        const [followups] = await pool.query(
+            `
+            SELECT
+                w.id,
+                w.case_id,
+                w.chassis_number,
+                w.status_id,
+                w.substatus_id,
+
+                s.status_name,
+                ss.substatus_name,
+
+                w.call_status,
+
+                DATE_FORMAT(
+                    w.contact_date, '%Y-%m-%d'
+                ) AS contact_date,
+
+                DATE_FORMAT(
+                    w.followup_date, '%Y-%m-%d'
+                ) AS followup_date,
+
+                w.phone_number,
+                w.pincode,
+                w.customer_voice,
+
+                w.updated_by,
+                w.updated_by_name,
+
+                ub.branch_name AS updated_by_branch_name,
+                ub.branch_short AS updated_by_branch_short,
+
+                w.updated_at
+
+            FROM chassis_welcome_calls w
+
+            LEFT JOIN welcome_call_statuses s
+                ON s.id = w.status_id
+
+            LEFT JOIN welcome_call_substatuses ss
+                ON ss.id = w.substatus_id
+
+            LEFT JOIN users updated_user
+                ON updated_user.id = CAST(w.updated_by AS UNSIGNED)
+
+            LEFT JOIN branch_master ub
+                ON ub.id = updated_user.branch_id
+
+            ${whereSQL}
+
+            ORDER BY
+                CASE
+                    WHEN w.call_status = 'Welcome Due'
+                    THEN w.followup_date IS NULL
+                    ELSE 0
+                END ASC,
+
+                CASE
+                    WHEN w.call_status = 'Welcome Due'
+                    THEN w.followup_date
+                    ELSE NULL
+                END ASC,
+
+                w.updated_at DESC,
+                w.id DESC
+
+            LIMIT ? OFFSET ?
+            `,
+            [...params, limit, offset]
+        );
+
+        const [countRows] = await pool.query(
+            `
+            SELECT COUNT(*) AS total
+            FROM chassis_welcome_calls w
+            ${whereSQL}
+            `,
+            params
+        );
+
+        const total = Number(countRows[0].total);
+
+        res.json({
+            success: true,
+            followups,
+            pagination: {
+                page,
+                limit,
+                total,
+                totalPages: Math.ceil(total / limit),
+            },
+        });
+    } catch (error) {
+        console.error("Get Welcome follow-ups error:", error);
+
+        res.status(500).json({
+            success: false,
+            message: "Unable to load Welcome Call follow-ups",
+        });
+    }
+};
+
+
+
+
+
 module.exports = {
     getCaseStatuses,
     createCaseStatus,
@@ -1455,5 +2481,19 @@ module.exports = {
     // Follow-up Dashboard APIs
     getFollowupSummary,
     getFollowups,
+
+
+    getWelcomeStatuses,
+    createWelcomeStatus,
+    updateWelcomeStatus,
+    getWelcomeSubstatuses,
+    createWelcomeSubstatus,
+    updateWelcomeSubstatus,
+    getAdminWelcomeStatuses,
+    getWelcomeCall,
+    saveWelcomeCall,
+
+    getWelcomeFollowupSummary,
+    getWelcomeFollowups,
 
 };

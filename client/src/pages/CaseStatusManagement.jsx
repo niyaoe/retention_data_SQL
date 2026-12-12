@@ -18,6 +18,7 @@ import api from "../services/api";
 import "./CaseStatusManagement.css";
 
 function CaseStatusManagement() {
+  const [activeTab, setActiveTab] = useState("service");
   const [statuses, setStatuses] = useState([]);
   const [substatuses, setSubstatuses] = useState([]);
 
@@ -42,10 +43,16 @@ function CaseStatusManagement() {
       setLoading(true);
       setError("");
 
-      const response = await api.get("/call-section/admin/statuses");
+      const endpoint =
+        activeTab === "welcome"
+          ? "/call-section/welcome/admin/statuses"
+          : "/call-section/admin/statuses";
+
+      const response = await api.get(endpoint);
 
       setStatuses(response.data.statuses || []);
       setSubstatuses(response.data.substatuses || []);
+      setExpanded({});
     } catch (err) {
       setError(
         err.response?.data?.message || "Unable to load case status management.",
@@ -57,7 +64,8 @@ function CaseStatusManagement() {
 
   useEffect(() => {
     loadData();
-  }, []);
+    // Reload the selected configuration whenever the tab changes.
+  }, [activeTab]);
 
   // MODALS
   const openCreateStatus = () => {
@@ -116,6 +124,13 @@ function CaseStatusManagement() {
     setError("");
   };
 
+  // Keep Service and Welcome configuration completely separate.
+  const configBase = activeTab === "welcome"
+    ? "/call-section/welcome"
+    : "/call-section";
+
+  const sectionLabel = activeTab === "welcome" ? "Welcome" : "Case";
+
   // SAVE STATUS / SUBSTATUS
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -129,28 +144,28 @@ function CaseStatusManagement() {
       setSuccess("");
 
       if (modal.type === "createStatus") {
-        await api.post("/call-section/statuses", {
+        await api.post(`${configBase}/statuses`, {
           statusName: name,
         });
 
-        setSuccess("Case status created successfully.");
+        setSuccess(`${sectionLabel} status created successfully.`);
       }
 
       if (modal.type === "editStatus") {
-        await api.put(`/call-section/statuses/${modal.item.id}`, {
+        await api.put(`${configBase}/statuses/${modal.item.id}`, {
           statusName: name,
         });
 
-        setSuccess("Case status updated successfully.");
+        setSuccess(`${sectionLabel} status updated successfully.`);
       }
 
       if (modal.type === "createSubstatus") {
-        await api.post("/call-section/substatuses", {
+        await api.post(`${configBase}/substatuses`, {
           statusId: Number(form.statusId),
           substatusName: name,
         });
 
-        setSuccess("Substatus created successfully.");
+        setSuccess(`${sectionLabel} substatus created successfully.`);
 
         setExpanded((prev) => ({
           ...prev,
@@ -159,11 +174,11 @@ function CaseStatusManagement() {
       }
 
       if (modal.type === "editSubstatus") {
-        await api.put(`/call-section/substatuses/${modal.item.id}`, {
+        await api.put(`${configBase}/substatuses/${modal.item.id}`, {
           substatusName: name,
         });
 
-        setSuccess("Substatus updated successfully.");
+        setSuccess(`${sectionLabel} substatus updated successfully.`);
       }
 
       setModal(null);
@@ -191,7 +206,7 @@ function CaseStatusManagement() {
       setError("");
       setSuccess("");
 
-      await api.put(`/call-section/statuses/${status.id}`, {
+      await api.put(`${configBase}/statuses/${status.id}`, {
         isActive: next,
       });
 
@@ -217,7 +232,7 @@ function CaseStatusManagement() {
       setError("");
       setSuccess("");
 
-      await api.put(`/call-section/substatuses/${substatus.id}`, {
+      await api.put(`${configBase}/substatuses/${substatus.id}`, {
         isActive: next,
       });
 
@@ -274,10 +289,10 @@ function CaseStatusManagement() {
   };
 
   const modalTitle = {
-    createStatus: "Create Case Status",
-    editStatus: "Rename Case Status",
-    createSubstatus: "Add Substatus",
-    editSubstatus: "Rename Substatus",
+    createStatus: `Create ${sectionLabel} Status`,
+    editStatus: `Rename ${sectionLabel} Status`,
+    createSubstatus: `Add ${sectionLabel} Substatus`,
+    editSubstatus: `Rename ${sectionLabel} Substatus`,
   };
 
   return (
@@ -289,7 +304,7 @@ function CaseStatusManagement() {
             <FiList />
           </div>
 
-          <h2>Case Status Management</h2>
+          <h2>Call Status Management</h2>
         </div>
 
         <div className="rd-kit-case-heading-actions">
@@ -309,9 +324,43 @@ function CaseStatusManagement() {
             onClick={openCreateStatus}
           >
             <FiPlus />
-            <span>Add Status</span>
+            <span>Add {sectionLabel} Status</span>
           </button>
         </div>
+      </div>
+
+      {/* SERVICE / WELCOME CONFIGURATION TABS */}
+      <div className="rd-kit-case-tabs" role="tablist" aria-label="Status configuration">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "service"}
+          className={activeTab === "service" ? "active" : ""}
+          onClick={() => {
+            setActiveTab("service");
+            setSearch("");
+            setError("");
+            setSuccess("");
+          }}
+        >
+          <FiList />
+          <span>Service Call</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "welcome"}
+          className={activeTab === "welcome" ? "active" : ""}
+          onClick={() => {
+            setActiveTab("welcome");
+            setSearch("");
+            setError("");
+            setSuccess("");
+          }}
+        >
+          <FiLayers />
+          <span>Welcome Call</span>
+        </button>
       </div>
 
       {/* ALERTS */}
@@ -345,7 +394,7 @@ function CaseStatusManagement() {
           </span>
 
           <div>
-            <small>Total Statuses</small>
+            <small>Total {sectionLabel} Statuses</small>
             <strong>{statuses.length}</strong>
           </div>
         </div>
@@ -393,7 +442,7 @@ function CaseStatusManagement() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search statuses or substatuses..."
+            placeholder={`Search ${sectionLabel.toLowerCase()} statuses or substatuses...`}
           />
 
           {search && (
@@ -417,10 +466,10 @@ function CaseStatusManagement() {
         {loading ? (
           <div className="rd-kit-case-empty">
             <FiRefreshCw className="rd-kit-case-spin" />
-            Loading case statuses...
+            Loading {sectionLabel.toLowerCase()} statuses...
           </div>
         ) : filteredStatuses.length === 0 ? (
-          <div className="rd-kit-case-empty">No case statuses found.</div>
+          <div className="rd-kit-case-empty">No {sectionLabel.toLowerCase()} statuses found.</div>
         ) : (
           filteredStatuses.map((status) => {
             const children = getSubstatuses(status.id);
@@ -619,7 +668,7 @@ function CaseStatusManagement() {
 
               <div className="rd-kit-case-form-note">
                 <FiList />
-                Case status and substatus configuration
+                {sectionLabel} status and substatus configuration
               </div>
 
               <div className="rd-kit-case-modal-footer">

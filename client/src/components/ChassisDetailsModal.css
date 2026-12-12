@@ -833,3 +833,67 @@
     transition: none;
   }
 }
+
+/* Add these styles to ChassisDetailsModal.css */
+.rd-k44-call-switch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 16px;
+  padding: 4px;
+  border: 1px solid #f2d2c5;
+  border-radius: 10px;
+  background: #fff7f3;
+}
+
+.rd-k44-call-switch button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 8px 15px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #795548;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.rd-k44-call-switch button.active {
+  background: #e64a19;
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(230, 74, 25, 0.2);
+}
+
+.rd-k44-call-switch button:not(.active):hover {
+  background: #fbe7df;
+  color: #bf360c;
+}
+
+.rd-k44-call-switch button:focus-visible {
+  outline: 2px solid #e64a19;
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .rd-k44-call-switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+
+  .rd-k44-call-switch button {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+}

@@ -17,6 +17,20 @@ const {
     getFollowupSummary,
     getFollowups,
 
+
+    getWelcomeStatuses,
+    createWelcomeStatus,
+    updateWelcomeStatus,
+    getWelcomeSubstatuses,
+    createWelcomeSubstatus,
+    updateWelcomeSubstatus,
+    getAdminWelcomeStatuses,
+    getWelcomeCall,
+    saveWelcomeCall,
+
+    getWelcomeFollowupSummary,
+    getWelcomeFollowups,
+
 } = require("../controllers/callSectionController");
 
 const {
@@ -87,6 +101,78 @@ router.get(
 
     getTelecallerDashboard
 );
+
+// WELCOME CALL STATUS MANAGEMENT
+router.get("/welcome/statuses", protect, getWelcomeStatuses);
+
+router.post(
+    "/welcome/statuses",
+    protect,
+    authorize("admin"),
+    createWelcomeStatus
+);
+
+router.put(
+    "/welcome/statuses/:id",
+    protect,
+    authorize("admin"),
+    updateWelcomeStatus
+);
+
+router.get(
+    "/welcome/statuses/:id/substatuses",
+    protect,
+    getWelcomeSubstatuses
+);
+
+router.post(
+    "/welcome/substatuses",
+    protect,
+    authorize("admin"),
+    createWelcomeSubstatus
+);
+
+router.put(
+    "/welcome/substatuses/:id",
+    protect,
+    authorize("admin"),
+    updateWelcomeSubstatus
+);
+
+router.get(
+    "/welcome/admin/statuses",
+    protect,
+    authorize("admin"),
+    getAdminWelcomeStatuses
+);
+
+// WELCOME CALL FOLLOW-UP DASHBOARD
+router.get(
+    "/welcome/followups/summary",
+    protect,
+    getWelcomeFollowupSummary
+);
+
+router.get(
+    "/welcome/followups",
+    protect,
+    getWelcomeFollowups
+);
+
+
+// WELCOME CALL RECORD
+router.get(
+    "/welcome/:chassisNumber",
+    protect,
+    getWelcomeCall
+);
+
+router.put(
+    "/welcome/:chassisNumber",
+    protect,
+    saveWelcomeCall
+);
+
 
 
 router.get("/:chassisNumber", protect, getCallCase);

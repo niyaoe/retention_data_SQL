@@ -40,6 +40,25 @@ function FollowupDashboard() {
     followups: 0,
   });
 
+  const [mainTab, setMainTab] = useState("service");
+
+  const [welcomeView, setWelcomeView] = useState("due");
+  const [welcomeSummary, setWelcomeSummary] = useState({
+    total: 0,
+    due: 0,
+    completed: 0,
+  });
+  const [welcomeFollowups, setWelcomeFollowups] = useState([]);
+  const [welcomePage, setWelcomePage] = useState(1);
+  const [welcomePagination, setWelcomePagination] = useState({
+    page: 1,
+    limit: PAGE_LIMIT,
+    total: 0,
+    totalPages: 0,
+  });
+  const [welcomeLoading, setWelcomeLoading] = useState(false);
+  const [welcomeSearch, setWelcomeSearch] = useState("");
+
   const [followups, setFollowups] = useState([]);
   const [users, setUsers] = useState([]);
 
@@ -146,6 +165,99 @@ function FollowupDashboard() {
     followupDateFilter,
   ]);
 
+  // LOAD ACTIVE USERS FOR ADMIN
+  const loadUsers = useCallback(async () => {
+    if (!isAdmin) return;
+
+    const response = await api.get("/users");
+
+    setUsers(
+      (response.data.users || []).filter(
+        (user) => user.status === "active" || user.is_active === 1,
+      ),
+    );
+  }, [isAdmin]);
+
+  const loadWelcomeSummary = useCallback(async () => {
+    const params = {};
+
+    if (isAdmin && updatedBy) {
+      params.updatedBy = updatedBy;
+    }
+
+    const response = await api.get("/call-section/welcome/followups/summary", {
+      params,
+    });
+
+    setWelcomeSummary(
+      response.data.summary || {
+        total: 0,
+        due: 0,
+        completed: 0,
+      },
+    );
+  }, [isAdmin, updatedBy]);
+
+  const loadWelcomeFollowups = useCallback(async () => {
+    setWelcomeLoading(true);
+
+    try {
+      const params = {
+        page: welcomePage,
+        limit: PAGE_LIMIT,
+        view: welcomeView,
+      };
+
+      if (isAdmin && updatedBy) {
+        params.updatedBy = updatedBy;
+      }
+
+      const response = await api.get("/call-section/welcome/followups", {
+        params,
+      });
+
+      setWelcomeFollowups(response.data.followups || []);
+
+      setWelcomePagination(
+        response.data.pagination || {
+          page: 1,
+          limit: PAGE_LIMIT,
+          total: 0,
+          totalPages: 0,
+        },
+      );
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          "Unable to load Welcome Call follow-ups.",
+      );
+    } finally {
+      setWelcomeLoading(false);
+    }
+  }, [welcomePage, welcomeView, isAdmin, updatedBy]);
+
+  const loadWelcomeDashboard = useCallback(async () => {
+    setError("");
+
+    try {
+      await Promise.all([
+        loadWelcomeSummary(),
+        loadWelcomeFollowups(),
+        loadUsers(),
+      ]);
+    } catch (err) {
+      setError(
+        err.response?.data?.message || "Unable to load Welcome Call dashboard.",
+      );
+    }
+  }, [loadWelcomeSummary, loadWelcomeFollowups, loadUsers]);
+
+  useEffect(() => {
+    if (mainTab === "welcome") {
+      loadWelcomeDashboard();
+    }
+  }, [mainTab, loadWelcomeDashboard]);
+
   // LOAD ACTIVE CASE STATUSES
   const loadCaseStatuses = useCallback(async () => {
     try {
@@ -192,19 +304,6 @@ function FollowupDashboard() {
     loadCaseSubstatuses(caseStatusId);
   }, [caseStatusId, loadCaseSubstatuses]);
 
-  // LOAD ACTIVE USERS FOR ADMIN
-  const loadUsers = useCallback(async () => {
-    if (!isAdmin) return;
-
-    const response = await api.get("/users");
-
-    setUsers(
-      (response.data.users || []).filter(
-        (user) => user.status === "active" || user.is_active === 1,
-      ),
-    );
-  }, [isAdmin]);
-
   // LOAD DASHBOARD
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -243,6 +342,36 @@ function FollowupDashboard() {
     setPage(1);
     setSearch("");
   };
+
+  const handleMainTabChange = (tab) => {
+    setMainTab(tab);
+    setPage(1);
+    setWelcomePage(1);
+    setSearch("");
+    setWelcomeSearch("");
+  };
+
+  const handleWelcomeViewChange = (nextView) => {
+    setWelcomeView(nextView);
+    setWelcomePage(1);
+    setWelcomeSearch("");
+  };
+
+  const filteredWelcomeFollowups = welcomeFollowups.filter((item) => {
+    const term = welcomeSearch.toLowerCase().trim();
+
+    if (!term) return true;
+
+    return (
+      item.chassis_number?.toLowerCase().includes(term) ||
+      item.phone_number?.toLowerCase().includes(term) ||
+      item.status_name?.toLowerCase().includes(term) ||
+      item.substatus_name?.toLowerCase().includes(term) ||
+      item.call_status?.toLowerCase().includes(term) ||
+      item.updated_by_name?.toLowerCase().includes(term) ||
+      item.customer_voice?.toLowerCase().includes(term)
+    );
+  });
 
   // CHANGE OPEN STATUS FILTER
   const handleStatusChange = (nextStatus) => {
@@ -325,11 +454,13 @@ function FollowupDashboard() {
         <button
           type="button"
           className="rd-fd-refresh"
-          onClick={loadDashboard}
-          disabled={loading}
+          onClick={mainTab === "service" ? loadDashboard : loadWelcomeDashboard}
+          disabled={loading || welcomeLoading}
           title="Refresh dashboard"
         >
-          <FiRefreshCw className={loading ? "rd-fd-spin" : ""} />
+          <FiRefreshCw
+            className={loading || welcomeLoading ? "rd-fd-spin" : ""}
+          />
           <span>Refresh</span>
         </button>
       </div>
@@ -363,366 +494,662 @@ function FollowupDashboard() {
         </div>
       )}
 
-      {/* COMPACT SUMMARY */}
-      <div className="rd-fd-summary">
-        <div className="rd-fd-stat total">
-          <div className="rd-fd-stat-icon">
-            <FiUsers />
-          </div>
-          <div className="rd-fd-stat-info">
-            <span>Total Records</span>
-            <strong>{summary.total}</strong>
-          </div>
-        </div>
+      <div className="rd-fd-main-tabs">
+        <button
+          type="button"
+          className={mainTab === "service" ? "active" : ""}
+          onClick={() => handleMainTabChange("service")}
+        >
+          <FiPhone />
+          <span>Service Calls</span>
+          <b>{summary.total}</b>
+        </button>
 
-        <div className="rd-fd-stat open">
-          <div className="rd-fd-stat-icon">
-            <FiFolder />
-          </div>
-          <div className="rd-fd-stat-info">
-            <span>Open Calls</span>
-            <strong>{summary.open}</strong>
-          </div>
-        </div>
-
-        <div className="rd-fd-stat complaint">
-          <div className="rd-fd-stat-icon">
-            <FiAlertCircle />
-          </div>
-          <div className="rd-fd-stat-info">
-            <span>Complaints</span>
-            <strong>{summary.complaints}</strong>
-          </div>
-        </div>
-
-        <div className="rd-fd-stat closed">
-          <div className="rd-fd-stat-icon">
-            <FiCheckCircle />
-          </div>
-          <div className="rd-fd-stat-info">
-            <span>Closed Calls</span>
-            <strong>{summary.closed}</strong>
-          </div>
-        </div>
+        <button
+          type="button"
+          className={mainTab === "welcome" ? "active" : ""}
+          onClick={() => handleMainTabChange("welcome")}
+        >
+          <FiUsers />
+          <span>Welcome Calls</span>
+          <b>{welcomeSummary.total}</b>
+        </button>
       </div>
 
-      {/* MAIN WORKSPACE */}
-      <div className="rd-fd-workspace">
-        {/* VIEW NAVIGATION */}
-        <div className="rd-fd-navigation">
-          <div className="rd-fd-view-tabs">
-            <button
-              type="button"
-              className={view === "open" ? "active open" : ""}
-              onClick={() => handleViewChange("open")}
-            >
-              <FiFolder />
-              <span>Open Calls</span>
-              <b>{summary.open}</b>
-            </button>
-
-            <button
-              type="button"
-              className={view === "closed" ? "active closed" : ""}
-              onClick={() => handleViewChange("closed")}
-            >
-              <FiCheckCircle />
-              <span>Closed Calls</span>
-              <b>{summary.closed}</b>
-            </button>
+      {mainTab === "service" ? (
+        <div className="rd-fd-summary">
+          <div className="rd-fd-stat total">
+            <div className="rd-fd-stat-icon">
+              <FiUsers />
+            </div>
+            <div className="rd-fd-stat-info">
+              <span>Total Records</span>
+              <strong>{summary.total}</strong>
+            </div>
           </div>
 
-          <div className="rd-fd-toolbar">
-            {/* STATUS FILTER */}
-            <div className="rd-fd-status-filters">
-              {view === "open" ? (
-                OPEN_FILTERS.map((item) => (
-                  <button
-                    type="button"
-                    key={item.value || "all"}
-                    className={statusFilter === item.value ? "active" : ""}
-                    onClick={() => handleStatusChange(item.value)}
-                  >
-                    {item.label}
-                  </button>
-                ))
-              ) : (
-                <span className="rd-fd-closed-label">
-                  Showing closed customer calls
-                </span>
-              )}
+          <div className="rd-fd-stat open">
+            <div className="rd-fd-stat-icon">
+              <FiFolder />
+            </div>
+            <div className="rd-fd-stat-info">
+              <span>Open Calls</span>
+              <strong>{summary.open}</strong>
+            </div>
+          </div>
+
+          <div className="rd-fd-stat complaint">
+            <div className="rd-fd-stat-icon">
+              <FiAlertCircle />
+            </div>
+            <div className="rd-fd-stat-info">
+              <span>Complaints</span>
+              <strong>{summary.complaints}</strong>
+            </div>
+          </div>
+
+          <div className="rd-fd-stat closed">
+            <div className="rd-fd-stat-icon">
+              <FiCheckCircle />
+            </div>
+            <div className="rd-fd-stat-info">
+              <span>Closed Calls</span>
+              <strong>{summary.closed}</strong>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="rd-fd-summary rd-fd-welcome-summary">
+          <div className="rd-fd-stat total">
+            <div className="rd-fd-stat-icon">
+              <FiUsers />
+            </div>
+            <div className="rd-fd-stat-info">
+              <span>Total Welcome Calls</span>
+              <strong>{welcomeSummary.total}</strong>
+            </div>
+          </div>
+
+          <div className="rd-fd-stat open">
+            <div className="rd-fd-stat-icon">
+              <FiFolder />
+            </div>
+            <div className="rd-fd-stat-info">
+              <span>Welcome Due</span>
+              <strong>{welcomeSummary.due}</strong>
+            </div>
+          </div>
+
+          <div className="rd-fd-stat closed">
+            <div className="rd-fd-stat-icon">
+              <FiCheckCircle />
+            </div>
+            <div className="rd-fd-stat-info">
+              <span>Completed</span>
+              <strong>{welcomeSummary.completed}</strong>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MAIN WORKSPACE */}
+
+      {mainTab === "service" ? (
+        <div className="rd-fd-workspace">
+          {/* VIEW NAVIGATION */}
+          <div className="rd-fd-navigation">
+            <div className="rd-fd-view-tabs">
+              <button
+                type="button"
+                className={view === "open" ? "active open" : ""}
+                onClick={() => handleViewChange("open")}
+              >
+                <FiFolder />
+                <span>Open Calls</span>
+                <b>{summary.open}</b>
+              </button>
+
+              <button
+                type="button"
+                className={view === "closed" ? "active closed" : ""}
+                onClick={() => handleViewChange("closed")}
+              >
+                <FiCheckCircle />
+                <span>Closed Calls</span>
+                <b>{summary.closed}</b>
+              </button>
             </div>
 
-            {/* RIGHT TOOLBAR */}
-            <div className="rd-fd-toolbar-right">
-              {isAdmin && (
-                <select
-                  className="rd-fd-user-filter"
-                  value={updatedBy}
-                  onChange={(e) => {
-                    setUpdatedBy(e.target.value);
-                    setPage(1);
-                  }}
-                  aria-label="Filter by updated user"
-                >
-                  <option value="">All Users</option>
-                  {users.map((user) => (
-                    <option key={getUserId(user)} value={getUserId(user)}>
-                      {getUserDisplayName(user)}
-                    </option>
-                  ))}
-                </select>
-              )}
-
-              <div className="rd-fd-search">
-                <FiSearch />
-                <input
-                  type="text"
-                  placeholder="Search records..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-
-                {search && (
-                  <button
-                    type="button"
-                    onClick={() => setSearch("")}
-                    title="Clear search"
-                  >
-                    <FiX />
-                  </button>
+            <div className="rd-fd-toolbar">
+              {/* STATUS FILTER */}
+              <div className="rd-fd-status-filters">
+                {view === "open" ? (
+                  OPEN_FILTERS.map((item) => (
+                    <button
+                      type="button"
+                      key={item.value || "all"}
+                      className={statusFilter === item.value ? "active" : ""}
+                      onClick={() => handleStatusChange(item.value)}
+                    >
+                      {item.label}
+                    </button>
+                  ))
+                ) : (
+                  <span className="rd-fd-closed-label">
+                    Showing closed customer calls
+                  </span>
                 )}
               </div>
 
-              <div className="rd-fd-record-count">
-                <strong>{filteredFollowups.length}</strong>
-                <span>/ {pagination.total}</span>
+              {/* RIGHT TOOLBAR */}
+              <div className="rd-fd-toolbar-right">
+                {isAdmin && (
+                  <select
+                    className="rd-fd-user-filter"
+                    value={updatedBy}
+                    onChange={(e) => {
+                      setUpdatedBy(e.target.value);
+                      setPage(1);
+                    }}
+                    aria-label="Filter by updated user"
+                  >
+                    <option value="">All Users</option>
+                    {users.map((user) => (
+                      <option key={getUserId(user)} value={getUserId(user)}>
+                        {getUserDisplayName(user)}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                <div className="rd-fd-search">
+                  <FiSearch />
+                  <input
+                    type="text"
+                    placeholder="Search records..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+
+                  {search && (
+                    <button
+                      type="button"
+                      onClick={() => setSearch("")}
+                      title="Clear search"
+                    >
+                      <FiX />
+                    </button>
+                  )}
+                </div>
+
+                <div className="rd-fd-record-count">
+                  <strong>{filteredFollowups.length}</strong>
+                  <span>/ {pagination.total}</span>
+                </div>
               </div>
             </div>
           </div>
-        </div>
 
-        {/* DATA TABLE */}
-        <div className="rd-fd-table-container">
-          <table className="rd-fd-table">
-            <thead>
-              <tr>
-                <th className="number-col">#</th>
-                <th>Chassis Number</th>
-                <th>Contact Date</th>
-                <th className="rd-fd-followup-date-header">
-                  <div className="rd-fd-date-header-filter">
-                    <span>Follow-up Date</span>
+          {/* DATA TABLE */}
+          <div className="rd-fd-table-container">
+            <table className="rd-fd-table">
+              <thead>
+                <tr>
+                  <th className="number-col">#</th>
+                  <th>Chassis Number</th>
+                  <th>Contact Date</th>
+                  <th className="rd-fd-followup-date-header">
+                    <div className="rd-fd-date-header-filter">
+                      <span>Follow-up Date</span>
 
-                    <input
-                      type="date"
-                      value={followupDateFilter}
-                      onChange={(e) => {
-                        setFollowupDateFilter(e.target.value);
-                        setPage(1);
-                      }}
-                      title="Filter by follow-up date"
-                      aria-label="Filter by follow-up date"
-                    />
-
-                    {followupDateFilter && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFollowupDateFilter("");
+                      <input
+                        type="date"
+                        value={followupDateFilter}
+                        onChange={(e) => {
+                          setFollowupDateFilter(e.target.value);
                           setPage(1);
                         }}
-                        title="Clear date filter"
-                        aria-label="Clear follow-up date filter"
-                      >
-                        <FiX />
-                      </button>
-                    )}
-                  </div>
-                </th>
-                <th>Booking Date</th>
-                <th>Called By</th>
-                <th>Customer Voice</th>
-                <th>Call Status</th>
-                <th className="rd-kit-followups-case-filter-header">
-                  <div className="rd-kit-followups-header-filters">
-                    <select
-                      value={caseStatusId}
-                      onChange={(e) => handleCaseStatusChange(e.target.value)}
-                      aria-label="Filter by case status"
-                    >
-                      <option value="">All Case Statuses</option>
+                        title="Filter by follow-up date"
+                        aria-label="Filter by follow-up date"
+                      />
 
-                      {caseStatuses.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.status_name}
-                        </option>
-                      ))}
-                    </select>
-
-                    <select
-                      value={caseSubstatusId}
-                      onChange={(e) =>
-                        handleCaseSubstatusChange(e.target.value)
-                      }
-                      disabled={!caseStatusId}
-                      aria-label="Filter by case substatus"
-                    >
-                      <option value="">All Substatuses</option>
-
-                      {caseSubstatuses.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.substatus_name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </th>
-
-                <th>Contact</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan={columnCount} className="rd-fd-empty">
-                    <FiRefreshCw className="rd-fd-spin" />
-                    Loading records...
-                  </td>
-                </tr>
-              ) : filteredFollowups.length === 0 ? (
-                <tr>
-                  <td colSpan={columnCount} className="rd-fd-empty">
-                    <FiFolder />
-                    No {view === "closed" ? "closed" : "open"} calls found.
-                  </td>
-                </tr>
-              ) : (
-                filteredFollowups.map((item, index) => (
-                  <tr key={item.id}>
-                    <td className="number-col">
-                      {(page - 1) * PAGE_LIMIT + index + 1}
-                    </td>
-
-                    <td>
-                      <button
-                        type="button"
-                        className="rd-fd-chassis"
-                        onClick={() => setSelectedChassis(item.chassis_number)}
-                        title="View chassis details"
-                      >
-                        {item.chassis_number || "—"}
-                      </button>
-                    </td>
-
-                    <td className="date-cell">
-                      {formatDate(item.contact_date)}
-                    </td>
-
-                    <td className="date-cell">
-                      {formatDate(item.followup_date)}
-                    </td>
-
-                    <td className="date-cell booking-date">
-                      {formatDate(item.booking_date)}
-                    </td>
-
-                    <td>
-                      <span className="rd-kit-followups-called-by">
-                        {item.updated_by_name
-                          ? `${item.updated_by_name}${
-                              item.updated_by_branch_short
-                                ? ` (${item.updated_by_branch_short})`
-                                : item.updated_by_branch_name
-                                  ? ` (${item.updated_by_branch_name})`
-                                  : ""
-                            }`
-                          : "—"}
-                      </span>
-                    </td>
-
-                    <td className="voice-cell">
-                      <span title={item.customer_voice || ""}>
-                        {item.customer_voice || "—"}
-                      </span>
-                    </td>
-
-                    <td>
-                      <span
-                        className={`rd-fd-call-status ${getStatusClass(
-                          item.call_status,
-                        )}`}
-                      >
-                        {item.call_status || "Not set"}
-                      </span>
-                    </td>
-
-                    <td>
-                      <div className="rd-fd-case-status">
-                        <strong>{item.status_name || "Not set"}</strong>
-                        {item.substatus_name && (
-                          <small>{item.substatus_name}</small>
-                        )}
-                      </div>
-                    </td>
-
-                    <td>
-                      {item.phone_number ? (
-                        <a
-                          className="rd-fd-phone"
-                          href={`tel:${item.phone_number}`}
-                          title={`Call ${item.phone_number}`}
+                      {followupDateFilter && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFollowupDateFilter("");
+                            setPage(1);
+                          }}
+                          title="Clear date filter"
+                          aria-label="Clear follow-up date filter"
                         >
-                          <FiPhone />
-                          {item.phone_number}
-                        </a>
-                      ) : (
-                        <span className="rd-fd-muted">—</span>
+                          <FiX />
+                        </button>
                       )}
+                    </div>
+                  </th>
+                  <th>Booking Date</th>
+                  <th>Called By</th>
+                  <th>Customer Voice</th>
+                  <th>Call Status</th>
+                  <th className="rd-kit-followups-case-filter-header">
+                    <div className="rd-kit-followups-header-filters">
+                      <select
+                        value={caseStatusId}
+                        onChange={(e) => handleCaseStatusChange(e.target.value)}
+                        aria-label="Filter by case status"
+                      >
+                        <option value="">All Case Statuses</option>
+
+                        {caseStatuses.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.status_name}
+                          </option>
+                        ))}
+                      </select>
+
+                      <select
+                        value={caseSubstatusId}
+                        onChange={(e) =>
+                          handleCaseSubstatusChange(e.target.value)
+                        }
+                        disabled={!caseStatusId}
+                        aria-label="Filter by case substatus"
+                      >
+                        <option value="">All Substatuses</option>
+
+                        {caseSubstatuses.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.substatus_name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </th>
+
+                  <th>Contact</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {loading ? (
+                  <tr>
+                    <td colSpan={columnCount} className="rd-fd-empty">
+                      <FiRefreshCw className="rd-fd-spin" />
+                      Loading records...
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                ) : filteredFollowups.length === 0 ? (
+                  <tr>
+                    <td colSpan={columnCount} className="rd-fd-empty">
+                      <FiFolder />
+                      No {view === "closed" ? "closed" : "open"} calls found.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredFollowups.map((item, index) => (
+                    <tr key={item.id}>
+                      <td className="number-col">
+                        {(page - 1) * PAGE_LIMIT + index + 1}
+                      </td>
 
-        {/* TABLE FOOTER */}
-        <div className="rd-fd-footer">
-          <span>
-            Showing {filteredFollowups.length} of {pagination.total} records
-          </span>
+                      <td>
+                        <button
+                          type="button"
+                          className="rd-fd-chassis"
+                          onClick={() =>
+                            setSelectedChassis(item.chassis_number)
+                          }
+                          title="View chassis details"
+                        >
+                          {item.chassis_number || "—"}
+                        </button>
+                      </td>
 
-          <div className="rd-fd-pagination">
-            <button
-              type="button"
-              disabled={page <= 1 || loading}
-              onClick={() => setPage((p) => p - 1)}
-              aria-label="Previous page"
-            >
-              <FiChevronLeft />
-            </button>
+                      <td className="date-cell">
+                        {formatDate(item.contact_date)}
+                      </td>
 
+                      <td className="date-cell">
+                        {formatDate(item.followup_date)}
+                      </td>
+
+                      <td className="date-cell booking-date">
+                        {formatDate(item.booking_date)}
+                      </td>
+
+                      <td>
+                        <span className="rd-kit-followups-called-by">
+                          {item.updated_by_name
+                            ? `${item.updated_by_name}${
+                                item.updated_by_branch_short
+                                  ? ` (${item.updated_by_branch_short})`
+                                  : item.updated_by_branch_name
+                                    ? ` (${item.updated_by_branch_name})`
+                                    : ""
+                              }`
+                            : "—"}
+                        </span>
+                      </td>
+
+                      <td className="voice-cell">
+                        <span title={item.customer_voice || ""}>
+                          {item.customer_voice || "—"}
+                        </span>
+                      </td>
+
+                      <td>
+                        <span
+                          className={`rd-fd-call-status ${getStatusClass(
+                            item.call_status,
+                          )}`}
+                        >
+                          {item.call_status || "Not set"}
+                        </span>
+                      </td>
+
+                      <td>
+                        <div className="rd-fd-case-status">
+                          <strong>{item.status_name || "Not set"}</strong>
+                          {item.substatus_name && (
+                            <small>{item.substatus_name}</small>
+                          )}
+                        </div>
+                      </td>
+
+                      <td>
+                        {item.phone_number ? (
+                          <a
+                            className="rd-fd-phone"
+                            href={`tel:${item.phone_number}`}
+                            title={`Call ${item.phone_number}`}
+                          >
+                            <FiPhone />
+                            {item.phone_number}
+                          </a>
+                        ) : (
+                          <span className="rd-fd-muted">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* TABLE FOOTER */}
+          <div className="rd-fd-footer">
             <span>
-              Page {pagination.page || page} of {pagination.totalPages || 1}
+              Showing {filteredFollowups.length} of {pagination.total} records
             </span>
 
-            <button
-              type="button"
-              disabled={
-                page >= pagination.totalPages ||
-                loading ||
-                pagination.totalPages === 0
-              }
-              onClick={() => setPage((p) => p + 1)}
-              aria-label="Next page"
-            >
-              <FiChevronRight />
-            </button>
+            <div className="rd-fd-pagination">
+              <button
+                type="button"
+                disabled={page <= 1 || loading}
+                onClick={() => setPage((p) => p - 1)}
+                aria-label="Previous page"
+              >
+                <FiChevronLeft />
+              </button>
+
+              <span>
+                Page {pagination.page || page} of {pagination.totalPages || 1}
+              </span>
+
+              <button
+                type="button"
+                disabled={
+                  page >= pagination.totalPages ||
+                  loading ||
+                  pagination.totalPages === 0
+                }
+                onClick={() => setPage((p) => p + 1)}
+                aria-label="Next page"
+              >
+                <FiChevronRight />
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      ) : (
+        <div className="rd-fd-workspace">
+          <div className="rd-fd-navigation">
+            <div className="rd-fd-view-tabs">
+              <button
+                type="button"
+                className={welcomeView === "due" ? "active open" : ""}
+                onClick={() => handleWelcomeViewChange("due")}
+              >
+                <FiFolder />
+                <span>Welcome Due</span>
+                <b>{welcomeSummary.due}</b>
+              </button>
+
+              <button
+                type="button"
+                className={welcomeView === "completed" ? "active closed" : ""}
+                onClick={() => handleWelcomeViewChange("completed")}
+              >
+                <FiCheckCircle />
+                <span>Completed</span>
+                <b>{welcomeSummary.completed}</b>
+              </button>
+            </div>
+
+            <div className="rd-fd-toolbar">
+              <div className="rd-fd-status-filters">
+                <span className="rd-fd-closed-label">
+                  {welcomeView === "due"
+                    ? "Customers awaiting Welcome Calls"
+                    : "Completed Welcome Calls"}
+                </span>
+              </div>
+
+              <div className="rd-fd-toolbar-right">
+                {isAdmin && (
+                  <select
+                    className="rd-fd-user-filter"
+                    value={updatedBy}
+                    onChange={(e) => {
+                      setUpdatedBy(e.target.value);
+                      setWelcomePage(1);
+                    }}
+                    aria-label="Filter by updated user"
+                  >
+                    <option value="">All Users</option>
+                    {users.map((user) => (
+                      <option key={getUserId(user)} value={getUserId(user)}>
+                        {getUserDisplayName(user)}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                <div className="rd-fd-search">
+                  <FiSearch />
+                  <input
+                    type="text"
+                    placeholder="Search welcome calls..."
+                    value={welcomeSearch}
+                    onChange={(e) => setWelcomeSearch(e.target.value)}
+                  />
+
+                  {welcomeSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setWelcomeSearch("")}
+                      title="Clear search"
+                    >
+                      <FiX />
+                    </button>
+                  )}
+                </div>
+
+                <div className="rd-fd-record-count">
+                  <strong>{filteredWelcomeFollowups.length}</strong>
+                  <span>/ {welcomePagination.total}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="rd-fd-table-container">
+            <table className="rd-fd-table rd-fd-welcome-table">
+              <thead>
+                <tr>
+                  <th className="number-col">#</th>
+                  <th>Chassis Number</th>
+                  <th>Contact Date</th>
+                  <th>Follow-up Date</th>
+                  <th>Called By</th>
+                  <th>Customer Voice</th>
+                  <th>Welcome Status</th>
+                  <th>Case Status</th>
+                  <th>Contact</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {welcomeLoading ? (
+                  <tr>
+                    <td colSpan={9} className="rd-fd-empty">
+                      <FiRefreshCw className="rd-fd-spin" />
+                      Loading Welcome Calls...
+                    </td>
+                  </tr>
+                ) : filteredWelcomeFollowups.length === 0 ? (
+                  <tr>
+                    <td colSpan={9} className="rd-fd-empty">
+                      <FiFolder />
+                      No {welcomeView === "due" ? "due" : "completed"} Welcome
+                      Calls found.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredWelcomeFollowups.map((item, index) => (
+                    <tr key={item.id}>
+                      <td className="number-col">
+                        {(welcomePage - 1) * PAGE_LIMIT + index + 1}
+                      </td>
+
+                      <td>
+                        <button
+                          type="button"
+                          className="rd-fd-chassis"
+                          onClick={() =>
+                            setSelectedChassis(item.chassis_number)
+                          }
+                          title="View chassis details"
+                        >
+                          {item.chassis_number || "—"}
+                        </button>
+                      </td>
+
+                      <td className="date-cell">
+                        {formatDate(item.contact_date)}
+                      </td>
+
+                      <td className="date-cell">
+                        {formatDate(item.followup_date)}
+                      </td>
+
+                      <td>
+                        <span className="rd-kit-followups-called-by">
+                          {item.updated_by_name || "—"}
+                          {item.updated_by_branch_short
+                            ? ` (${item.updated_by_branch_short})`
+                            : item.updated_by_branch_name
+                              ? ` (${item.updated_by_branch_name})`
+                              : ""}
+                        </span>
+                      </td>
+
+                      <td className="voice-cell">
+                        <span title={item.customer_voice || ""}>
+                          {item.customer_voice || "—"}
+                        </span>
+                      </td>
+
+                      <td>
+                        <span
+                          className={`rd-fd-call-status ${
+                            item.call_status === "Completed"
+                              ? "closed"
+                              : "followup"
+                          }`}
+                        >
+                          {item.call_status || "Not set"}
+                        </span>
+                      </td>
+
+                      <td>
+                        <div className="rd-fd-case-status">
+                          <strong>{item.status_name || "Not set"}</strong>
+                          {item.substatus_name && (
+                            <small>{item.substatus_name}</small>
+                          )}
+                        </div>
+                      </td>
+
+                      <td>
+                        {item.phone_number ? (
+                          <a
+                            className="rd-fd-phone"
+                            href={`tel:${item.phone_number}`}
+                          >
+                            <FiPhone />
+                            {item.phone_number}
+                          </a>
+                        ) : (
+                          <span className="rd-fd-muted">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="rd-fd-footer">
+            <span>
+              Showing {filteredWelcomeFollowups.length} of{" "}
+              {welcomePagination.total} records
+            </span>
+
+            <div className="rd-fd-pagination">
+              <button
+                type="button"
+                disabled={welcomePage <= 1 || welcomeLoading}
+                onClick={() => setWelcomePage((p) => p - 1)}
+                aria-label="Previous page"
+              >
+                <FiChevronLeft />
+              </button>
+
+              <span>
+                Page {welcomePagination.page || welcomePage} of{" "}
+                {welcomePagination.totalPages || 1}
+              </span>
+
+              <button
+                type="button"
+                disabled={
+                  welcomePage >= welcomePagination.totalPages ||
+                  welcomeLoading ||
+                  welcomePagination.totalPages === 0
+                }
+                onClick={() => setWelcomePage((p) => p + 1)}
+                aria-label="Next page"
+              >
+                <FiChevronRight />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* EXISTING CHASSIS DETAILS MODAL */}
       {selectedChassis && (

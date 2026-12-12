@@ -943,3 +943,82 @@
   color: #e64a19;
   cursor: pointer;
 }
+
+
+/* MAIN SERVICE / WELCOME TABS */
+
+.rd-kit-followups-page .rd-fd-main-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: 3px;
+  background: #fff;
+  border: 1px solid #dedede;
+  border-radius: 4px;
+}
+
+.rd-kit-followups-page .rd-fd-main-tabs button {
+  min-height: 35px;
+  padding: 7px 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: #666;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.rd-kit-followups-page .rd-fd-main-tabs button svg {
+  font-size: 14px;
+}
+
+.rd-kit-followups-page .rd-fd-main-tabs button b {
+  min-width: 21px;
+  padding: 3px 5px;
+  border-radius: 3px;
+  background: #eee;
+  color: #666;
+  font-size: 9px;
+  text-align: center;
+}
+
+.rd-kit-followups-page .rd-fd-main-tabs button.active {
+  border-color: #ff5722;
+  background: #fff0e9;
+  color: #e64a19;
+}
+
+.rd-kit-followups-page .rd-fd-main-tabs button.active b {
+  background: #ff5722;
+  color: #fff;
+}
+
+.rd-kit-followups-page .rd-fd-welcome-summary {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.rd-kit-followups-page .rd-fd-welcome-table {
+  min-width: 1050px;
+}
+
+@media (max-width: 700px) {
+  .rd-kit-followups-page .rd-fd-main-tabs {
+    width: 100%;
+  }
+
+  .rd-kit-followups-page .rd-fd-main-tabs button {
+    flex: 1;
+    padding: 7px 8px;
+  }
+
+  .rd-kit-followups-page .rd-fd-welcome-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
