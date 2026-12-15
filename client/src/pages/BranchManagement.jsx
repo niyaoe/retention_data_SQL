@@ -30,6 +30,7 @@ const emptyForm = {
   aopDistrict: "",
   bsZone: "",
   dCode: "",
+  cxmBranchCode: "",
   preH2: "",
 };
 
@@ -38,6 +39,7 @@ const formFields = [
   ["district", "District", true],
   ["locationCode", "Location Code", true],
   ["dCode", "D-Code"],
+  ["cxmBranchCode", "CXM Branch Code"],
   ["branchShort", "Branch Short", true],
   ["dmsName", "DMS Name"],
   ["mdReportName", "For MD Report"],
@@ -97,6 +99,7 @@ function BranchManagement() {
         branch.branchName,
         branch.locationCode,
         branch.dCode,
+        branch.cxmBranchCode,
         branch.district,
         branch.branchShort,
         branch.dmsName,
@@ -148,6 +151,7 @@ function BranchManagement() {
       aopDistrict: branch.aopDistrict || "",
       bsZone: branch.bsZone || "",
       dCode: branch.dCode || "",
+      cxmBranchCode: branch.cxmBranchCode || "",
       preH2: branch.preH2 || "",
     });
 
@@ -246,6 +250,7 @@ function BranchManagement() {
     ? [
         ["Branch Name", selectedBranch.branchName],
         ["D-Code", selectedBranch.dCode],
+        ["CXM Branch Code", selectedBranch.cxmBranchCode],
         ["Location Code", selectedBranch.locationCode],
         ["Branch Short", selectedBranch.branchShort],
         ["District", selectedBranch.district],
@@ -402,6 +407,7 @@ function BranchManagement() {
               <th className="rd-kit-branches-number-col">#</th>
               <th>Branch Name</th>
               <th>D-Code</th>
+              <th>CXM Code</th>
               <th>Branch Short</th>
               <th>District</th>
               <th>DMS Name</th>
@@ -414,14 +420,14 @@ function BranchManagement() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan="9" className="rd-kit-branches-empty">
+                <td colSpan="10" className="rd-kit-branches-empty">
                   <FiRefreshCw className="rd-kit-branches-spin" />
                   Loading branches...
                 </td>
               </tr>
             ) : filteredBranches.length === 0 ? (
               <tr>
-                <td colSpan="9" className="rd-kit-branches-empty">
+                <td colSpan="10" className="rd-kit-branches-empty">
                   No branches found
                 </td>
               </tr>
@@ -445,6 +451,11 @@ function BranchManagement() {
                     <td>
                       <span className="rd-kit-branches-code">
                         {branch.dCode || "—"}
+                      </span>
+                    </td>
+                    <td>
+                      <span className="rd-kit-branches-code">
+                        {branch.cxmBranchCode || "—"}
                       </span>
                     </td>
 

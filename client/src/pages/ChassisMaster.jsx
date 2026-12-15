@@ -73,15 +73,6 @@ function ChassisMaster() {
     () => getSavedFilters().selectedCallStatus || "",
   );
 
-  const [caseStatuses, setCaseStatuses] = useState([]);
-  const [caseSubstatuses, setCaseSubstatuses] = useState([]);
-
-  const [selectedCaseStatus, setSelectedCaseStatus] = useState(
-    () => getSavedFilters().selectedCaseStatus || "",
-  );
-  const [selectedCaseSubstatus, setSelectedCaseSubstatus] = useState(
-    () => getSavedFilters().selectedCaseSubstatus || "",
-  );
 
   // ========================================
   // FETCH CHASSIS MASTER
@@ -97,8 +88,6 @@ function ChassisMaster() {
     segmentValue = selectedSegment,
     deliveryMonthValue = selectedDeliveryMonth,
     callStatusValue = selectedCallStatus,
-    caseStatusValue = selectedCaseStatus,
-    caseSubstatusValue = selectedCaseSubstatus,
   ) => {
     try {
       setLoading(true);
@@ -115,8 +104,7 @@ function ChassisMaster() {
           monthValue,
         )}&locationFilter=${encodeURIComponent(
           locationValue.trim(),
-        )}&segment=${encodeURIComponent(segmentValue)}&deliveryMonth=${encodeURIComponent(deliveryMonthValue)}&callStatus=${encodeURIComponent(callStatusValue)}&caseStatusId=${encodeURIComponent(caseStatusValue)}
-&caseSubstatusId=${encodeURIComponent(caseSubstatusValue)}`,
+        )}&segment=${encodeURIComponent(segmentValue)}&deliveryMonth=${encodeURIComponent(deliveryMonthValue)}&callStatus=${encodeURIComponent(callStatusValue)}`,
       );
 
       setRecords(response.data.records || []);
@@ -125,8 +113,6 @@ function ChassisMaster() {
       setFreePaidMonths(response.data.freePaidMonths || []);
       setSegments(response.data.segments || []);
       setDeliveryMonths(response.data.deliveryMonths || []);
-      setCaseStatuses(response.data.caseStatuses || []);
-      setCaseSubstatuses(response.data.caseSubstatuses || []);
 
       setPagination(
         response.data.pagination || {
@@ -158,8 +144,6 @@ function ChassisMaster() {
       saved.selectedSegment || "",
       saved.selectedDeliveryMonth || "",
       saved.selectedCallStatus || "",
-      saved.selectedCaseStatus || "",
-      saved.selectedCaseSubstatus || "",
     );
   }, []);
 
@@ -176,8 +160,6 @@ function ChassisMaster() {
         selectedSegment,
         selectedDeliveryMonth,
         selectedCallStatus,
-        selectedCaseStatus,
-        selectedCaseSubstatus,
       }),
     );
   }, [
@@ -190,8 +172,6 @@ function ChassisMaster() {
     selectedSegment,
     selectedDeliveryMonth,
     selectedCallStatus,
-    selectedCaseStatus,
-    selectedCaseSubstatus,
   ]);
 
   // ========================================
@@ -217,12 +197,10 @@ function ChassisMaster() {
     setSelectedSegment("");
     setSelectedDeliveryMonth("");
     setSelectedCallStatus("");
-    setSelectedCaseStatus("");
-    setSelectedCaseSubstatus("");
 
     sessionStorage.removeItem(CHASSIS_MASTER_STORAGE_KEY);
 
-    fetchChassisMaster(1, "", "", "", "", "", "", "", "", "", "");
+    fetchChassisMaster(1, "", "", "", "", "", "", "", "");
   };
 
   // ========================================
@@ -555,87 +533,8 @@ function ChassisMaster() {
                     </div>
                   </th>
                   <th>Service Count</th>
-                  <th>
-                    <div className="rd-kit-sales-master-th-filter">
-                      <span>Case Status</span>
-
-                      <select
-                        value={selectedCaseStatus}
-                        onChange={(e) => {
-                          const value = e.target.value;
-
-                          setSelectedCaseStatus(value);
-                          setSelectedCaseSubstatus("");
-
-                          fetchChassisMaster(
-                            1,
-                            search,
-                            selectedSaleBranch,
-                            selectedDealerBranch,
-                            selectedFreePaidMonth,
-                            locationFilter,
-                            selectedSegment,
-                            selectedDeliveryMonth,
-                            selectedCallStatus,
-                            value,
-                            "",
-                          );
-                        }}
-                      >
-                        <option value="">All Case Statuses</option>
-
-                        {caseStatuses.map((status) => (
-                          <option key={status.id} value={status.id}>
-                            {status.status_name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </th>
-
-                  <th>
-                    <div className="rd-kit-sales-master-th-filter">
-                      <span>Case Substatus</span>
-
-                      <select
-                        value={selectedCaseSubstatus}
-                        disabled={!selectedCaseStatus}
-                        onChange={(e) => {
-                          const value = e.target.value;
-
-                          setSelectedCaseSubstatus(value);
-
-                          fetchChassisMaster(
-                            1,
-                            search,
-                            selectedSaleBranch,
-                            selectedDealerBranch,
-                            selectedFreePaidMonth,
-                            locationFilter,
-                            selectedSegment,
-                            selectedDeliveryMonth,
-                            selectedCallStatus,
-                            selectedCaseStatus,
-                            value,
-                          );
-                        }}
-                      >
-                        <option value="">All Substatuses</option>
-
-                        {caseSubstatuses
-                          .filter(
-                            (item) =>
-                              String(item.status_id) ===
-                              String(selectedCaseStatus),
-                          )
-                          .map((item) => (
-                            <option key={item.id} value={item.id}>
-                              {item.substatus_name}
-                            </option>
-                          ))}
-                      </select>
-                    </div>
-                  </th>
+                  <th>Case Status</th>
+                  <th>Case Substatus</th>
                   <th>
                     <div className="rd-kit-sales-master-th-filter">
                       <span>Call Status</span>

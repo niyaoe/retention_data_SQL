@@ -963,6 +963,7 @@ const saveCallCase = async (req, res) => {
 };
 
 
+
 // GET CALL CASE HISTORY
 const getCallCaseHistory = async (req, res) => {
     try {
@@ -977,51 +978,56 @@ const getCallCaseHistory = async (req, res) => {
 
         const [history] = await pool.query(
             `
-  SELECT
-      id,
-      chassis_number,
-      call_type,
+            SELECT
+                id,
+                chassis_number,
+                call_type,
 
-      old_status,
-      new_status,
-      old_substatus,
-      new_substatus,
-      old_call_status,
-      new_call_status,
+                old_status,
+                new_status,
+                old_substatus,
+                new_substatus,
+                old_call_status,
+                new_call_status,
 
-      DATE_FORMAT(old_contact_date, '%Y-%m-%d') AS old_contact_date,
-      DATE_FORMAT(new_contact_date, '%Y-%m-%d') AS new_contact_date,
+                DATE_FORMAT(old_contact_date, '%Y-%m-%d') AS old_contact_date,
+                DATE_FORMAT(new_contact_date, '%Y-%m-%d') AS new_contact_date,
 
-      DATE_FORMAT(old_followup_date, '%Y-%m-%d') AS old_followup_date,
-      DATE_FORMAT(new_followup_date, '%Y-%m-%d') AS new_followup_date,
+                DATE_FORMAT(old_followup_date, '%Y-%m-%d') AS old_followup_date,
+                DATE_FORMAT(new_followup_date, '%Y-%m-%d') AS new_followup_date,
 
-      DATE_FORMAT(old_booking_date, '%Y-%m-%d') AS old_booking_date,
-      DATE_FORMAT(new_booking_date, '%Y-%m-%d') AS new_booking_date,
+                DATE_FORMAT(old_booking_date, '%Y-%m-%d') AS old_booking_date,
+                DATE_FORMAT(new_booking_date, '%Y-%m-%d') AS new_booking_date,
 
-      old_phone_number,
-      new_phone_number,
-      old_pincode,
-      new_pincode,
-      old_customer_voice,
-      new_customer_voice,
+                old_phone_number,
+                new_phone_number,
+                old_pincode,
+                new_pincode,
+                old_customer_voice,
+                new_customer_voice,
 
-      changed_fields,
-      updated_by,
-      updated_by_name,
-      updated_at
+                old_d1_remarks,
+                new_d1_remarks,
 
-  FROM chassis_call_history
-  WHERE chassis_number = ?
-  ORDER BY updated_at DESC, id DESC
-  LIMIT ? OFFSET ?
-  `,
+                changed_fields,
+                updated_by,
+                updated_by_name,
+                updated_at
+
+            FROM chassis_call_history
+            WHERE chassis_number = ?
+            ORDER BY updated_at DESC, id DESC
+            LIMIT ? OFFSET ?
+            `,
             [chassisNumber, limit, offset]
         );
 
         const [countRows] = await pool.query(
-            `SELECT COUNT(*) AS total
-       FROM chassis_call_history
-       WHERE chassis_number = ?`,
+            `
+            SELECT COUNT(*) AS total
+            FROM chassis_call_history
+            WHERE chassis_number = ?
+            `,
             [chassisNumber]
         );
 
@@ -1035,6 +1041,7 @@ const getCallCaseHistory = async (req, res) => {
                 totalPages: Math.ceil(countRows[0].total / limit),
             },
         });
+
     } catch (error) {
         console.error("Get call case history error:", error);
 
@@ -1044,8 +1051,6 @@ const getCallCaseHistory = async (req, res) => {
         });
     }
 };
-
-
 
 
 
@@ -1825,12 +1830,15 @@ const getWelcomeCall = async (req, res) => {
                 w.phone_number,
                 w.pincode,
                 w.customer_voice,
+                w.d1_remarks,
                 w.updated_by,
                 w.updated_by_name,
                 w.updated_at
             FROM chassis_welcome_calls w
-            LEFT JOIN welcome_call_statuses s ON s.id = w.status_id
-            LEFT JOIN welcome_call_substatuses ss ON ss.id = w.substatus_id
+            LEFT JOIN welcome_call_statuses s
+                ON s.id = w.status_id
+            LEFT JOIN welcome_call_substatuses ss
+                ON ss.id = w.substatus_id
             WHERE w.chassis_number = ?
             LIMIT 1
         `, [chassisNumber]);
@@ -1839,8 +1847,10 @@ const getWelcomeCall = async (req, res) => {
             success: true,
             welcomeCall: rows[0] || null,
         });
+
     } catch (error) {
         console.error("Get welcome call error:", error);
+
         res.status(500).json({
             success: false,
             message: "Unable to load welcome call",
@@ -1867,6 +1877,7 @@ const saveWelcomeCall = async (req, res) => {
             phoneNumber,
             pincode,
             customerVoice,
+            d1Remarks,
         } = req.body;
 
         if (!chassisNumber) {
@@ -1897,6 +1908,12 @@ const saveWelcomeCall = async (req, res) => {
         const cleanPhone = String(phoneNumber || "").replace(/\D/g, "");
         const cleanPincode = String(pincode || "").replace(/\D/g, "");
         const cleanVoice = String(customerVoice || "").trim() || null;
+
+        const cleanD1Remarks =
+            d1Remarks === undefined || d1Remarks === null
+                ? ""
+                : String(d1Remarks).trim();
+
         const cleanContactDate = contactDate || null;
         const cleanFollowupDate = followupDate || null;
 
@@ -1916,15 +1933,22 @@ const saveWelcomeCall = async (req, res) => {
 
         const validDate = (value) => {
             if (value === null) return true;
-            if (typeof value !== "string" ||
-                !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+
+            if (
+                typeof value !== "string" ||
+                !/^\d{4}-\d{2}-\d{2}$/.test(value)
+            ) {
+                return false;
+            }
 
             const [y, m, d] = value.split("-").map(Number);
             const date = new Date(Date.UTC(y, m - 1, d));
 
-            return date.getUTCFullYear() === y &&
+            return (
+                date.getUTCFullYear() === y &&
                 date.getUTCMonth() === m - 1 &&
-                date.getUTCDate() === d;
+                date.getUTCDate() === d
+            );
         };
 
         if (!validDate(cleanContactDate) || !validDate(cleanFollowupDate)) {
@@ -1945,7 +1969,7 @@ const saveWelcomeCall = async (req, res) => {
         await connection.beginTransaction();
         transactionStarted = true;
 
-        // Use the existing chassis call case as the shared history parent.
+        // Create shared history parent if it does not exist
         await connection.query(`
             INSERT IGNORE INTO chassis_call_cases (chassis_number)
             VALUES (?)
@@ -1965,15 +1989,18 @@ const saveWelcomeCall = async (req, res) => {
 
         const caseId = parentRows[0].id;
 
+        // Validate welcome status
         if (cleanStatusId) {
             const [statusRows] = await connection.query(`
-                SELECT id FROM welcome_call_statuses
+                SELECT id
+                FROM welcome_call_statuses
                 WHERE id = ? AND is_active = 1
             `, [cleanStatusId]);
 
             if (!statusRows.length) {
                 await connection.rollback();
                 transactionStarted = false;
+
                 return res.status(400).json({
                     success: false,
                     message: "Selected Welcome Status is inactive or invalid",
@@ -1981,9 +2008,11 @@ const saveWelcomeCall = async (req, res) => {
             }
         }
 
+        // Validate welcome substatus
         if (cleanSubstatusId) {
             const [subRows] = await connection.query(`
-                SELECT id FROM welcome_call_substatuses
+                SELECT id
+                FROM welcome_call_substatuses
                 WHERE id = ?
                   AND status_id = ?
                   AND is_active = 1
@@ -1992,6 +2021,7 @@ const saveWelcomeCall = async (req, res) => {
             if (!subRows.length) {
                 await connection.rollback();
                 transactionStarted = false;
+
                 return res.status(400).json({
                     success: false,
                     message: "Selected Welcome Substatus is invalid",
@@ -2013,12 +2043,14 @@ const saveWelcomeCall = async (req, res) => {
             )
             : [[{ substatus_name: null }]];
 
+        // Create Welcome Call record if it does not exist
         await connection.query(`
             INSERT IGNORE INTO chassis_welcome_calls
                 (case_id, chassis_number)
             VALUES (?, ?)
         `, [caseId, chassisNumber]);
 
+        // Lock existing Welcome Call record
         const [existingRows] = await connection.query(`
             SELECT
                 w.*,
@@ -2027,8 +2059,10 @@ const saveWelcomeCall = async (req, res) => {
                 DATE_FORMAT(w.contact_date, '%Y-%m-%d') AS old_contact_date,
                 DATE_FORMAT(w.followup_date, '%Y-%m-%d') AS old_followup_date
             FROM chassis_welcome_calls w
-            LEFT JOIN welcome_call_statuses s ON s.id = w.status_id
-            LEFT JOIN welcome_call_substatuses ss ON ss.id = w.substatus_id
+            LEFT JOIN welcome_call_statuses s
+                ON s.id = w.status_id
+            LEFT JOIN welcome_call_substatuses ss
+                ON ss.id = w.substatus_id
             WHERE w.chassis_number = ?
             LIMIT 1
             FOR UPDATE
@@ -2045,6 +2079,7 @@ const saveWelcomeCall = async (req, res) => {
             phoneNumber: old.phone_number || null,
             pincode: old.pincode || null,
             customerVoice: old.customer_voice || null,
+            d1Remarks: old.d1_remarks || "",
         };
 
         const newValues = {
@@ -2056,22 +2091,53 @@ const saveWelcomeCall = async (req, res) => {
             phoneNumber: cleanPhone || null,
             pincode: cleanPincode || null,
             customerVoice: cleanVoice,
+            d1Remarks: cleanD1Remarks,
         };
 
+        // Detect changed fields
         const changedFields = [];
 
-        if (old.status_id !== cleanStatusId) changedFields.push("welcomeStatus");
-        if (old.substatus_id !== cleanSubstatusId) changedFields.push("welcomeSubstatus");
-        if (oldValues.callStatus !== newValues.callStatus) changedFields.push("callStatus");
-        if (oldValues.contactDate !== newValues.contactDate) changedFields.push("contactDate");
-        if (oldValues.followupDate !== newValues.followupDate) changedFields.push("followupDate");
-        if (oldValues.phoneNumber !== newValues.phoneNumber) changedFields.push("phoneNumber");
-        if (oldValues.pincode !== newValues.pincode) changedFields.push("pincode");
-        if (oldValues.customerVoice !== newValues.customerVoice) changedFields.push("customerVoice");
+        if (old.status_id !== cleanStatusId) {
+            changedFields.push("welcomeStatus");
+        }
+
+        if (old.substatus_id !== cleanSubstatusId) {
+            changedFields.push("welcomeSubstatus");
+        }
+
+        if (oldValues.callStatus !== newValues.callStatus) {
+            changedFields.push("callStatus");
+        }
+
+        if (oldValues.contactDate !== newValues.contactDate) {
+            changedFields.push("contactDate");
+        }
+
+        if (oldValues.followupDate !== newValues.followupDate) {
+            changedFields.push("followupDate");
+        }
+
+        if (oldValues.phoneNumber !== newValues.phoneNumber) {
+            changedFields.push("phoneNumber");
+        }
+
+        if (oldValues.pincode !== newValues.pincode) {
+            changedFields.push("pincode");
+        }
+
+        if (oldValues.customerVoice !== newValues.customerVoice) {
+            changedFields.push("customerVoice");
+        }
+
+        if (oldValues.d1Remarks !== newValues.d1Remarks) {
+            changedFields.push("d1Remarks");
+        }
 
         const updatedBy = String(req.user.id);
-        const updatedByName = req.user.name || req.user.fullName || "Unknown";
+        const updatedByName =
+            req.user.name || req.user.fullName || "Unknown";
 
+        // Update Welcome Call
         await connection.query(`
             UPDATE chassis_welcome_calls
             SET
@@ -2083,6 +2149,7 @@ const saveWelcomeCall = async (req, res) => {
                 phone_number = ?,
                 pincode = ?,
                 customer_voice = ?,
+                d1_remarks = ?,
                 updated_by = ?,
                 updated_by_name = ?,
                 updated_at = CURRENT_TIMESTAMP
@@ -2096,25 +2163,23 @@ const saveWelcomeCall = async (req, res) => {
             cleanPhone || null,
             cleanPincode || null,
             cleanVoice,
+            cleanD1Remarks,
             updatedBy,
             updatedByName,
             old.id,
         ]);
 
-        // Track every user who handles this Welcome Call.
-        // Keep previous users so they retain access.
-        await connection.query(
-            `
-    INSERT INTO chassis_call_case_users
-        (case_id, user_id)
-    VALUES (?, ?)
-    ON DUPLICATE KEY UPDATE
-        last_updated_at = CURRENT_TIMESTAMP
-    `,
-            [caseId, Number(req.user.id)]
-        );
+        // Track user who handles this Welcome Call
+        await connection.query(`
+            INSERT INTO chassis_call_case_users
+                (case_id, user_id)
+            VALUES (?, ?)
+            ON DUPLICATE KEY UPDATE
+                last_updated_at = CURRENT_TIMESTAMP
+        `, [caseId, Number(req.user.id)]);
 
-        if (changedFields.length) {
+        // Save history only when something changed
+        if (changedFields.length > 0) {
             await connection.query(`
                 INSERT INTO chassis_call_history (
                     case_id,
@@ -2136,15 +2201,17 @@ const saveWelcomeCall = async (req, res) => {
                     new_pincode,
                     old_customer_voice,
                     new_customer_voice,
+                    old_d1_remarks,
+                    new_d1_remarks,
                     changed_fields,
                     updated_by,
                     updated_by_name
                 ) VALUES (
-                    ?, ?, 'WELCOME',
-                    ?, ?, ?, ?, ?, ?,
-                    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                    ?, ?, ?
-                )
+    ?, ?, 'WELCOME',
+    ?, ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?
+)
             `, [
                 caseId,
                 chassisNumber,
@@ -2164,6 +2231,8 @@ const saveWelcomeCall = async (req, res) => {
                 newValues.pincode,
                 oldValues.customerVoice,
                 newValues.customerVoice,
+                oldValues.d1Remarks,
+                newValues.d1Remarks,
                 JSON.stringify(changedFields),
                 updatedBy,
                 updatedByName,
@@ -2178,18 +2247,23 @@ const saveWelcomeCall = async (req, res) => {
             message: "Welcome Call saved successfully",
             changedFields,
         });
+
     } catch (error) {
         if (connection && transactionStarted) {
             await connection.rollback();
         }
 
         console.error("Save welcome call error:", error);
+
         res.status(500).json({
             success: false,
             message: "Unable to save Welcome Call",
         });
+
     } finally {
-        if (connection) connection.release();
+        if (connection) {
+            connection.release();
+        }
     }
 };
 

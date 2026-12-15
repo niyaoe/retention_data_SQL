@@ -539,3 +539,15 @@
     align-items: flex-start;
   }
 }
+
+
+/* D+1 REMARKS */
+
+.rd-kit-sales-data .rd-kit-sales-data-table td.rd-kit-sales-data-remarks {
+  min-width: 220px;
+  max-width: 420px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  color: #444;
+}

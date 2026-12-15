@@ -69,18 +69,7 @@ const getChassisMaster = async (req, res) => {
                 message: "Invalid call status",
             });
         }
-        const caseStatusId = String(req.query.caseStatusId || "").trim();
-        const caseSubstatusId = String(req.query.caseSubstatusId || "").trim();
 
-        if (
-            (caseStatusId && !/^\d+$/.test(caseStatusId)) ||
-            (caseSubstatusId && !/^\d+$/.test(caseSubstatusId))
-        ) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid case status filter",
-            });
-        }
 
         const conditions = [];
         const searchParams = [];
@@ -280,40 +269,14 @@ const getChassisMaster = async (req, res) => {
         if (callStatusFilter) {
             conditions.push(`
         EXISTS (
-    SELECT 1
-    FROM chassis_call_cases call_filter
-    WHERE call_filter.chassis_number COLLATE utf8mb4_unicode_ci =
-          cm.chassis_no COLLATE utf8mb4_unicode_ci
-      AND call_filter.call_status = ?
-)
+            SELECT 1
+            FROM chassis_call_cases cc_filter
+            WHERE cc_filter.chassis_number = cm.chassis_no
+              AND cc_filter.call_status = ?
+        )
     `);
 
             searchParams.push(callStatusFilter);
-        }
-
-        // Case Status + Case Substatus filter
-        if (caseStatusId || caseSubstatusId) {
-            const caseConditions = [];
-
-            if (caseStatusId) {
-                caseConditions.push("case_filter.status_id = ?");
-                searchParams.push(Number(caseStatusId));
-            }
-
-            if (caseSubstatusId) {
-                caseConditions.push("case_filter.substatus_id = ?");
-                searchParams.push(Number(caseSubstatusId));
-            }
-
-            conditions.push(`
-        EXISTS (
-            SELECT 1
-            FROM chassis_call_cases case_filter
-            WHERE case_filter.chassis_number COLLATE utf8mb4_unicode_ci =
-                  cm.chassis_no COLLATE utf8mb4_unicode_ci
-              AND ${caseConditions.join(" AND ")}
-        )
-    `);
         }
 
         const whereClause = conditions.length
@@ -498,8 +461,7 @@ LIMIT ? OFFSET ?
     ) AS base
 
 LEFT JOIN chassis_call_cases cc
-    ON cc.chassis_number COLLATE utf8mb4_unicode_ci =
-       base.chassis_no COLLATE utf8mb4_unicode_ci
+    ON cc.chassis_number = base.chassis_no
 
 LEFT JOIN call_case_statuses ccs
     ON ccs.id = cc.status_id
@@ -682,25 +644,6 @@ LEFT JOIN ro_master_combined last_service
     `
         );
 
-        const caseStatuses = await getCachedFilterQuery(
-            "caseStatuses",
-            `
-        SELECT id, status_name
-        FROM call_case_statuses
-        WHERE is_active = 1
-        ORDER BY status_name
-    `
-        );
-
-        const caseSubstatuses = await getCachedFilterQuery(
-            "caseSubstatuses",
-            `
-        SELECT id, status_id, substatus_name
-        FROM call_case_substatuses
-        WHERE is_active = 1
-        ORDER BY substatus_name
-    `
-        );
 
         console.log(
             `[Chassis Master] Delivery months query: ${Date.now() - deliveryMonthQueryStartedAt} ms`
@@ -735,8 +678,7 @@ LEFT JOIN ro_master_combined last_service
             freePaidMonths,
             segments,
             deliveryMonths,
-            caseStatuses,
-            caseSubstatuses,
+
             pagination: {
                 total,
                 page,
@@ -788,6 +730,7 @@ const getChassisMasterDetails = async (req, res) => {
                     s.cust_name,
                     s.postal_code,
                     s.mobile_no,
+                    s.d1_remarks,
 s.segment AS sales_segment,
 
 COALESCE(
@@ -881,6 +824,7 @@ created_at
                 customerName: master.cust_name,
                 postalCode: master.postal_code,
                 mobileNumber: master.mobile_no,
+                d1Remarks: master.d1_remarks || null,
                 segment: master.sales_segment || null,
             }
             : null;

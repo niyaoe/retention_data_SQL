@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import {
   FiRefreshCw,
@@ -27,16 +26,12 @@ function SalesData() {
       setLoading(true);
       setError("");
 
-      const response = await api.get(
-        `/sales-data?page=${page}&limit=25`
-      );
+      const response = await api.get(`/sales-data?page=${page}&limit=25`);
 
       setRecords(response.data.records);
       setPagination(response.data.pagination);
     } catch (err) {
-      setError(
-        err.response?.data?.message || "Unable to load sales data"
-      );
+      setError(err.response?.data?.message || "Unable to load sales data");
     } finally {
       setLoading(false);
     }
@@ -53,7 +48,6 @@ function SalesData() {
 
   return (
     <div className="rd-kit-sales-data">
-
       {/* HEADER */}
 
       <div className="rd-kit-sales-data-header">
@@ -94,9 +88,7 @@ function SalesData() {
             onClick={() => fetchSalesData(pagination.page)}
             disabled={loading}
           >
-            <FiRefreshCw
-              className={loading ? "rd-kit-sales-data-spin" : ""}
-            />
+            <FiRefreshCw className={loading ? "rd-kit-sales-data-spin" : ""} />
             Refresh
           </button>
         </div>
@@ -105,7 +97,6 @@ function SalesData() {
       {/* TABLE CARD */}
 
       <div className="rd-kit-sales-data-card">
-
         <div className="rd-kit-sales-data-card-heading">
           <div>
             <h3>
@@ -146,7 +137,9 @@ function SalesData() {
                   <th>Customer Name</th>
                   <th>PIN Code</th>
                   <th>Mobile Number</th>
+
                   <th>Segment</th>
+                  <th>D+1 Remarks</th>
                 </tr>
               </thead>
 
@@ -165,11 +158,14 @@ function SalesData() {
                       <td>{record.postal_code || "—"}</td>
                       <td>{record.mobile_no || "—"}</td>
                       <td>{record.segment || "—"}</td>
+                      <td className="rd-kit-sales-data-remarks">
+                        {record.d1_remarks || "—"}
+                      </td>
                     </tr>
                   ))
                 ) : (
                   <tr>
-                    <td colSpan="9" className="rd-kit-sales-data-empty">
+                    <td colSpan="10" className="rd-kit-sales-data-empty">
                       No records found
                     </td>
                   </tr>
@@ -184,8 +180,8 @@ function SalesData() {
 
       <div className="rd-kit-sales-data-pagination">
         <span>
-          Showing {records.length} records on page {pagination.page}
-          {" "}of {pagination.totalPages || 1}
+          Showing {records.length} records on page {pagination.page} of{" "}
+          {pagination.totalPages || 1}
         </span>
 
         <div className="rd-kit-sales-data-pagination-buttons">
@@ -198,10 +194,7 @@ function SalesData() {
           </button>
 
           <button
-            disabled={
-              loading ||
-              pagination.page >= pagination.totalPages
-            }
+            disabled={loading || pagination.page >= pagination.totalPages}
             onClick={() => fetchSalesData(pagination.page + 1)}
           >
             Next
@@ -209,7 +202,6 @@ function SalesData() {
           </button>
         </div>
       </div>
-
     </div>
   );
 }

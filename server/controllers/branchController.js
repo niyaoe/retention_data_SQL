@@ -20,6 +20,7 @@ const formatBranch = (row) => ({
   aopDistrict: row.aop_district,
   bsZone: row.bs_zone,
   dCode: row.d_code,
+  cxmBranchCode: row.cxm_branch_code,
   preH2: row.pre_h2,
   status: Number(row.is_active) === 1 ? "active" : "inactive",
 });
@@ -44,6 +45,7 @@ const getBranches = async (req, res) => {
         aop_district,
         bs_zone,
         d_code,
+        cxm_branch_code,
         pre_h2,
         is_active,
         created_at
@@ -153,6 +155,7 @@ const importBranches = async (req, res) => {
         aopDistrict: clean(row["AOP-District"]),
         bsZone: clean(row["BS Zone"]),
         dCode: clean(row["D-Code"]),
+        cxmBranchCode: clean(row["CXM Branch Code"]).toUpperCase(),
         preH2: clean(row["PRE-H2"]),
       };
 
@@ -263,6 +266,7 @@ const importBranches = async (req, res) => {
               aop_district = ?,
               bs_zone = ?,
               d_code = ?,
+              cxm_branch_code = ?,
               pre_h2 = ?
             WHERE id = ?
           `,
@@ -277,6 +281,7 @@ const importBranches = async (req, res) => {
             branch.aopDistrict || null,
             branch.bsZone || null,
             branch.dCode || null,
+            branch.cxmBranchCode || null,
             branch.preH2 || null,
             existing[0].id,
           ]
@@ -301,10 +306,11 @@ const importBranches = async (req, res) => {
               aop_district,
               bs_zone,
               d_code,
+              cxm_branch_code,
               pre_h2,
               is_active
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
           `,
           [
             branch.district,
@@ -318,6 +324,7 @@ const importBranches = async (req, res) => {
             branch.aopDistrict || null,
             branch.bsZone || null,
             branch.dCode || null,
+            branch.cxmBranchCode || null,
             branch.preH2 || null,
           ]
         );
@@ -398,6 +405,7 @@ const createBranch = async (req, res) => {
       aopDistrict: clean(req.body.aopDistrict),
       bsZone: clean(req.body.bsZone),
       dCode: clean(req.body.dCode),
+      cxmBranchCode: clean(req.body.cxmBranchCode).toUpperCase(),
       preH2: clean(req.body.preH2),
     };
 
@@ -412,13 +420,18 @@ const createBranch = async (req, res) => {
         message: "District, branch name, location code and branch short are required.",
       });
     }
-
     const [duplicates] = await pool.query(
-      `SELECT id, branch_name, location_code, branch_short
-       FROM branch_master
-       WHERE location_code = ? OR UPPER(branch_short) = ?
-       LIMIT 1`,
-      [branch.locationCode, branch.branchShort]
+      `SELECT id
+   FROM branch_master
+   WHERE location_code = ?
+      OR UPPER(branch_short) = ?
+      OR UPPER(cxm_branch_code) = ?
+   LIMIT 1`,
+      [
+        branch.locationCode,
+        branch.branchShort,
+        branch.cxmBranchCode,
+      ]
     );
 
     if (duplicates.length) {
@@ -428,12 +441,13 @@ const createBranch = async (req, res) => {
       });
     }
 
+
     const [result] = await pool.query(
       `INSERT INTO branch_master (
         district, branch_name, location_code, dms_name,
         for_md_report, branch_short, sl_c, sl_b,
-        aop_district, bs_zone, d_code, pre_h2, is_active
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+        aop_district, bs_zone, d_code, cxm_branch_code, pre_h2, is_active
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
       [
         branch.district,
         branch.branchName,
@@ -446,6 +460,7 @@ const createBranch = async (req, res) => {
         branch.aopDistrict || null,
         branch.bsZone || null,
         branch.dCode || null,
+        branch.cxmBranchCode || null,
         branch.preH2 || null,
       ]
     );
@@ -500,6 +515,7 @@ const updateBranch = async (req, res) => {
       aopDistrict: clean(req.body.aopDistrict),
       bsZone: clean(req.body.bsZone),
       dCode: clean(req.body.dCode),
+      cxmBranchCode: clean(req.body.cxmBranchCode).toUpperCase(),
       preH2: clean(req.body.preH2),
     };
 
@@ -528,11 +544,21 @@ const updateBranch = async (req, res) => {
     }
 
     const [duplicates] = await pool.query(
-      `SELECT id FROM branch_master
-       WHERE id <> ?
-       AND (location_code = ? OR UPPER(branch_short) = ?)
-       LIMIT 1`,
-      [branchId, branch.locationCode, branch.branchShort]
+      `SELECT id
+   FROM branch_master
+   WHERE id <> ?
+   AND (
+     location_code = ?
+     OR UPPER(branch_short) = ?
+     OR UPPER(cxm_branch_code) = ?
+   )
+   LIMIT 1`,
+      [
+        branchId,
+        branch.locationCode,
+        branch.branchShort,
+        branch.cxmBranchCode,
+      ]
     );
 
     if (duplicates.length) {
@@ -555,7 +581,8 @@ const updateBranch = async (req, res) => {
         aop_district = ?,
         bs_zone = ?,
         d_code = ?,
-        pre_h2 = ?
+cxm_branch_code = ?,
+pre_h2 = ?
        WHERE id = ?`,
       [
         branch.district,
@@ -569,6 +596,7 @@ const updateBranch = async (req, res) => {
         branch.aopDistrict || null,
         branch.bsZone || null,
         branch.dCode || null,
+        branch.cxmBranchCode || null,
         branch.preH2 || null,
         branchId,
       ]

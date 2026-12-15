@@ -84,6 +84,7 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
     pincode: "",
     callStatus: "Welcome Due",
     customerVoice: "",
+    d1Remarks: "",
   });
 
   const sales = record?.salesData;
@@ -192,6 +193,7 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
           pincode: "",
           callStatus: "Welcome Due",
           customerVoice: "",
+          d1Remarks: "",
         });
         setWelcomeError("");
         setWelcomeSuccess("");
@@ -261,17 +263,21 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
         setWelcomeCall(currentWelcome);
 
         if (currentWelcome) {
-          const selectedWelcomeStatus = String(currentWelcome.status_id || "");
+          const selectedWelcomeStatus = String(currentWelcome?.status_id || "");
 
           setWelcomeForm({
-            contactDate: currentWelcome.contact_date || "",
+            contactDate: currentWelcome?.contact_date || "",
             statusId: selectedWelcomeStatus,
-            substatusId: String(currentWelcome.substatus_id || ""),
-            followupDate: currentWelcome.followup_date || "",
-            phoneNumber: currentWelcome.phone_number || "",
-            pincode: currentWelcome.pincode || "",
-            callStatus: currentWelcome.call_status || "Welcome Due",
-            customerVoice: currentWelcome.customer_voice || "",
+            substatusId: String(currentWelcome?.substatus_id || ""),
+            followupDate: currentWelcome?.followup_date || "",
+            phoneNumber: currentWelcome?.phone_number || "",
+            pincode: currentWelcome?.pincode || "",
+            callStatus: currentWelcome?.call_status || "Welcome Due",
+            customerVoice: currentWelcome?.customer_voice || "",
+
+            // Use the saved Welcome Call remark.
+            // The separate useEffect initializes from Sales Information if empty.
+            d1Remarks: currentWelcome?.d1_remarks ?? "",
           });
 
           if (selectedWelcomeStatus) {
@@ -301,6 +307,27 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
       active = false;
     };
   }, [chassisNumber]);
+
+  // Initialize Welcome Call D+1 Remarks from Sales Information
+  // only when no Welcome Call remark has been saved.
+  useEffect(() => {
+    if (!record) return;
+
+    const savedWelcomeRemarks = welcomeCall?.d1_remarks;
+
+    if (savedWelcomeRemarks && savedWelcomeRemarks.trim()) {
+      return;
+    }
+
+    const salesRemarks = record.salesData?.d1Remarks || "";
+
+    if (salesRemarks) {
+      setWelcomeForm((prev) => ({
+        ...prev,
+        d1Remarks: salesRemarks,
+      }));
+    }
+  }, [record, welcomeCall]);
 
   // --------------------------------------------------
   // ESCAPE TO CLOSE
@@ -507,97 +534,93 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
   };
 
   const handleWelcomeChange = (e) => {
-  const { name, value } = e.target;
+    const { name, value } = e.target;
 
-  const cleanValue =
-    name === "phoneNumber"
-      ? value.replace(/\D/g, "").slice(0, 10)
-      : name === "pincode"
-        ? value.replace(/\D/g, "").slice(0, 6)
-        : value;
+    const cleanValue =
+      name === "phoneNumber"
+        ? value.replace(/\D/g, "").slice(0, 10)
+        : name === "pincode"
+          ? value.replace(/\D/g, "").slice(0, 6)
+          : value;
 
-  setWelcomeForm((prev) => ({
-    ...prev,
-    [name]: cleanValue,
-  }));
+    setWelcomeForm((prev) => ({
+      ...prev,
+      [name]: cleanValue,
+    }));
 
-  setWelcomeError("");
-  setWelcomeSuccess("");
-};
-
-const handleWelcomeStatusChange = async (e) => {
-  const statusId = e.target.value;
-
-  setWelcomeForm((prev) => ({
-    ...prev,
-    statusId,
-    substatusId: "",
-  }));
-
-  setWelcomeSubstatuses([]);
-  setWelcomeError("");
-
-  if (!statusId) return;
-
-  try {
-    const response = await api.get(
-      `/call-section/welcome/statuses/${statusId}/substatuses`
-    );
-
-    setWelcomeSubstatuses(response.data.substatuses || []);
-  } catch (err) {
-    setWelcomeError(
-      err.response?.data?.message || "Unable to load Welcome Substatuses"
-    );
-  }
-};
-
-const handleSaveWelcome = async (e) => {
-  e.preventDefault();
-
-  if (
-    welcomeForm.callStatus === "Welcome Due" &&
-    !welcomeForm.followupDate
-  ) {
-    setWelcomeError("Please select a Follow-up Date.");
-    return;
-  }
-
-  try {
-    setSavingWelcome(true);
     setWelcomeError("");
     setWelcomeSuccess("");
+  };
 
-    const encodedChassis = encodeURIComponent(chassisNumber);
+  const handleWelcomeStatusChange = async (e) => {
+    const statusId = e.target.value;
 
-    await api.put(`/call-section/welcome/${encodedChassis}`, {
-      ...welcomeForm,
-      statusId: welcomeForm.statusId || null,
-      substatusId: welcomeForm.substatusId || null,
-      contactDate: welcomeForm.contactDate || null,
-      followupDate: welcomeForm.followupDate || null,
-    });
+    setWelcomeForm((prev) => ({
+      ...prev,
+      statusId,
+      substatusId: "",
+    }));
 
-    const response = await api.get(
-      `/call-section/welcome/${encodedChassis}`
-    );
+    setWelcomeSubstatuses([]);
+    setWelcomeError("");
 
-    setWelcomeCall(response.data.welcomeCall);
-    setWelcomeSuccess("Welcome Call saved successfully");
+    if (!statusId) return;
 
-    const historyResponse = await api.get(
-      `/call-section/${encodedChassis}/history`
-    );
+    try {
+      const response = await api.get(
+        `/call-section/welcome/statuses/${statusId}/substatuses`,
+      );
 
-    setHistory(historyResponse.data.history || []);
-  } catch (err) {
-    setWelcomeError(
-      err.response?.data?.message || "Unable to save Welcome Call"
-    );
-  } finally {
-    setSavingWelcome(false);
-  }
-};
+      setWelcomeSubstatuses(response.data.substatuses || []);
+    } catch (err) {
+      setWelcomeError(
+        err.response?.data?.message || "Unable to load Welcome Substatuses",
+      );
+    }
+  };
+
+  const handleSaveWelcome = async (e) => {
+    e.preventDefault();
+
+    if (welcomeForm.callStatus === "Welcome Due" && !welcomeForm.followupDate) {
+      setWelcomeError("Please select a Follow-up Date.");
+      return;
+    }
+
+    try {
+      setSavingWelcome(true);
+      setWelcomeError("");
+      setWelcomeSuccess("");
+
+      const encodedChassis = encodeURIComponent(chassisNumber);
+
+      await api.put(`/call-section/welcome/${encodedChassis}`, {
+        ...welcomeForm,
+        statusId: welcomeForm.statusId || null,
+        substatusId: welcomeForm.substatusId || null,
+        contactDate: welcomeForm.contactDate || null,
+        followupDate: welcomeForm.followupDate || null,
+        d1Remarks: welcomeForm.d1Remarks || "",
+      });
+
+      const response = await api.get(`/call-section/welcome/${encodedChassis}`);
+
+      setWelcomeCall(response.data.welcomeCall);
+      setWelcomeSuccess("Welcome Call saved successfully");
+
+      const historyResponse = await api.get(
+        `/call-section/${encodedChassis}/history`,
+      );
+
+      setHistory(historyResponse.data.history || []);
+    } catch (err) {
+      setWelcomeError(
+        err.response?.data?.message || "Unable to save Welcome Call",
+      );
+    } finally {
+      setSavingWelcome(false);
+    }
+  };
 
   // SAVE CALL DETAILS
 
@@ -944,12 +967,18 @@ const handleSaveWelcome = async (e) => {
                       </span>
                     </div>
 
-                    <div className="rd-k44-call-switch" role="tablist" aria-label="Call type">
+                    <div
+                      className="rd-k44-call-switch"
+                      role="tablist"
+                      aria-label="Call type"
+                    >
                       <button
                         type="button"
                         role="tab"
                         aria-selected={activeCallSection === "service"}
-                        className={activeCallSection === "service" ? "active" : ""}
+                        className={
+                          activeCallSection === "service" ? "active" : ""
+                        }
                         onClick={() => setActiveCallSection("service")}
                       >
                         <FiPhoneCall /> Service Call
@@ -958,7 +987,9 @@ const handleSaveWelcome = async (e) => {
                         type="button"
                         role="tab"
                         aria-selected={activeCallSection === "welcome"}
-                        className={activeCallSection === "welcome" ? "active" : ""}
+                        className={
+                          activeCallSection === "welcome" ? "active" : ""
+                        }
                         onClick={() => setActiveCallSection("welcome")}
                       >
                         <FiUser /> Welcome Call
@@ -966,206 +997,213 @@ const handleSaveWelcome = async (e) => {
                     </div>
 
                     {activeCallSection === "service" ? (
-                    <form
-                      className="rd-k44-call-form"
-                      onSubmit={handleSaveCall}
-                    >
-                      <div className="rd-k44-call-grid">
-                        <div className="rd-k44-field">
-                          <label htmlFor="rdContactDate">Contact Date</label>
-
-                          <input
-                            id="rdContactDate"
-                            type="date"
-                            name="contactDate"
-                            value={callForm.contactDate}
-                            onChange={handleCallChange}
-                            required
-                          />
-                        </div>
-
-                        <div className="rd-k44-field">
-                          <label htmlFor="rdCaseStatus">Case Status</label>
-
-                          <select
-                            id="rdCaseStatus"
-                            name="statusId"
-                            value={callForm.statusId}
-                            onChange={handleStatusChange}
-                            required
-                          >
-                            <option value="">Select status</option>
-
-                            {statuses.map((status) => (
-                              <option key={status.id} value={status.id}>
-                                {status.status_name}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-                        <div className="rd-k44-field">
-                          <label htmlFor="rdCaseSubstatus">
-                            Case Substatus
-                          </label>
-
-                          <select
-                            id="rdCaseSubstatus"
-                            name="substatusId"
-                            value={callForm.substatusId}
-                            onChange={handleCallChange}
-                            disabled={!callForm.statusId}
-                            required
-                          >
-                            <option value="">
-                              {callForm.statusId
-                                ? "Select substatus"
-                                : "Select status first"}
-                            </option>
-
-                            {substatuses.map((substatus) => (
-                              <option key={substatus.id} value={substatus.id}>
-                                {substatus.substatus_name}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-                        <div className="rd-k44-field">
-                          <label htmlFor="rdFollowupDate">
-                            Follow-up Date
-                            {callForm.callStatus === "Follow-up" && (
-                              <span style={{ color: "#e64a19" }}> *</span>
-                            )}
-                          </label>
-
-                          <input
-                            id="rdFollowupDate"
-                            type="date"
-                            name="followupDate"
-                            value={callForm.followupDate}
-                            onChange={handleCallChange}
-                            required={callForm.callStatus === "Follow-up"}
-                          />
-                        </div>
-
-                        {showBookingDate && (
+                      <form
+                        className="rd-k44-call-form"
+                        onSubmit={handleSaveCall}
+                      >
+                        <div className="rd-k44-call-grid">
                           <div className="rd-k44-field">
-                            <label htmlFor="rdBookingDate">Booking Date</label>
+                            <label htmlFor="rdContactDate">Contact Date</label>
 
                             <input
-                              id="rdBookingDate"
+                              id="rdContactDate"
                               type="date"
-                              name="bookingDate"
-                              value={callForm.bookingDate}
+                              name="contactDate"
+                              value={callForm.contactDate}
                               onChange={handleCallChange}
                               required
                             />
                           </div>
-                        )}
 
-                        <div className="rd-k44-field">
-                          <label htmlFor="rdCallPhone">Phone Number</label>
+                          <div className="rd-k44-field">
+                            <label htmlFor="rdCaseStatus">Case Status</label>
 
-                          <input
-                            id="rdCallPhone"
-                            type="text"
-                            name="phoneNumber"
-                            inputMode="numeric"
-                            maxLength={10}
-                            placeholder="10-digit phone number"
-                            value={callForm.phoneNumber}
-                            onChange={handleCallChange}
-                            required
-                          />
-                        </div>
+                            <select
+                              id="rdCaseStatus"
+                              name="statusId"
+                              value={callForm.statusId}
+                              onChange={handleStatusChange}
+                              required
+                            >
+                              <option value="">Select status</option>
 
-                        <div className="rd-k44-field">
-                          <label htmlFor="rdCallPincode">Pincode</label>
+                              {statuses.map((status) => (
+                                <option key={status.id} value={status.id}>
+                                  {status.status_name}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
 
-                          <input
-                            id="rdCallPincode"
-                            type="text"
-                            name="pincode"
-                            inputMode="numeric"
-                            maxLength={6}
-                            placeholder="6-digit pincode"
-                            value={callForm.pincode}
-                            onChange={handleCallChange}
-                            required
-                          />
-                        </div>
+                          <div className="rd-k44-field">
+                            <label htmlFor="rdCaseSubstatus">
+                              Case Substatus
+                            </label>
 
-                        <div className="rd-k44-field">
-                          <label htmlFor="rdCallOutcome">Status</label>
+                            <select
+                              id="rdCaseSubstatus"
+                              name="substatusId"
+                              value={callForm.substatusId}
+                              onChange={handleCallChange}
+                              disabled={!callForm.statusId}
+                              required
+                            >
+                              <option value="">
+                                {callForm.statusId
+                                  ? "Select substatus"
+                                  : "Select status first"}
+                              </option>
 
-                          <select
-                            id="rdCallOutcome"
-                            name="callStatus"
-                            value={callForm.callStatus}
-                            onChange={handleCallChange}
-                            required
-                          >
-                            <option value="">Select status</option>
-                            <option value="Closed">Closed</option>
-                            <option value="Complaint">Complaint</option>
-                            <option value="Follow-up">Follow-up</option>
-                          </select>
-                        </div>
+                              {substatuses.map((substatus) => (
+                                <option key={substatus.id} value={substatus.id}>
+                                  {substatus.substatus_name}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
 
-                        <div className="rd-k44-field rd-k44-voice-field">
-                          <label htmlFor="rdCustomerVoice">
-                            Customer Voice
-                          </label>
+                          <div className="rd-k44-field">
+                            <label htmlFor="rdFollowupDate">
+                              Follow-up Date
+                              {callForm.callStatus === "Follow-up" && (
+                                <span style={{ color: "#e64a19" }}> *</span>
+                              )}
+                            </label>
 
-                          <textarea
-                            id="rdCustomerVoice"
-                            name="customerVoice"
-                            rows={2}
-                            placeholder="Enter customer feedback or call remarks..."
-                            value={callForm.customerVoice}
-                            onChange={handleCallChange}
-                          />
-                        </div>
-                      </div>
+                            <input
+                              id="rdFollowupDate"
+                              type="date"
+                              name="followupDate"
+                              value={callForm.followupDate}
+                              onChange={handleCallChange}
+                              required={callForm.callStatus === "Follow-up"}
+                            />
+                          </div>
 
-                      {callError && (
-                        <div className="rd-k44-call-alert error">
-                          <FiAlertCircle />
-                          <span>{callError}</span>
-                        </div>
-                      )}
+                          {showBookingDate && (
+                            <div className="rd-k44-field">
+                              <label htmlFor="rdBookingDate">
+                                Booking Date
+                              </label>
 
-                      {callSuccess && (
-                        <div className="rd-k44-call-alert success">
-                          <FiCheckCircle />
-                          <span>{callSuccess}</span>
-                        </div>
-                      )}
-
-                      <div className="rd-k44-call-actions">
-                        <span>
-                          {callCase?.updated_by_name
-                            ? `Last updated by ${callCase.updated_by_name}`
-                            : "No previous call update"}
-                        </span>
-
-                        <button type="submit" disabled={savingCall}>
-                          {savingCall ? (
-                            <FiRefreshCw className="rd-k44-spin" />
-                          ) : (
-                            <FiSave />
+                              <input
+                                id="rdBookingDate"
+                                type="date"
+                                name="bookingDate"
+                                value={callForm.bookingDate}
+                                onChange={handleCallChange}
+                                required
+                              />
+                            </div>
                           )}
 
-                          {savingCall ? "Saving..." : "Save Call Details"}
-                        </button>
-                      </div>
-                    </form>
+                          <div className="rd-k44-field">
+                            <label htmlFor="rdCallPhone">Phone Number</label>
+
+                            <input
+                              id="rdCallPhone"
+                              type="text"
+                              name="phoneNumber"
+                              inputMode="numeric"
+                              maxLength={10}
+                              placeholder="10-digit phone number"
+                              value={callForm.phoneNumber}
+                              onChange={handleCallChange}
+                              required
+                            />
+                          </div>
+
+                          <div className="rd-k44-field">
+                            <label htmlFor="rdCallPincode">Pincode</label>
+
+                            <input
+                              id="rdCallPincode"
+                              type="text"
+                              name="pincode"
+                              inputMode="numeric"
+                              maxLength={6}
+                              placeholder="6-digit pincode"
+                              value={callForm.pincode}
+                              onChange={handleCallChange}
+                              required
+                            />
+                          </div>
+
+                          <div className="rd-k44-field">
+                            <label htmlFor="rdCallOutcome">Status</label>
+
+                            <select
+                              id="rdCallOutcome"
+                              name="callStatus"
+                              value={callForm.callStatus}
+                              onChange={handleCallChange}
+                              required
+                            >
+                              <option value="">Select status</option>
+                              <option value="Closed">Closed</option>
+                              <option value="Complaint">Complaint</option>
+                              <option value="Follow-up">Follow-up</option>
+                            </select>
+                          </div>
+
+                          <div className="rd-k44-field rd-k44-voice-field">
+                            <label htmlFor="rdCustomerVoice">
+                              Customer Voice
+                            </label>
+
+                            <textarea
+                              id="rdCustomerVoice"
+                              name="customerVoice"
+                              rows={2}
+                              placeholder="Enter customer feedback or call remarks..."
+                              value={callForm.customerVoice}
+                              onChange={handleCallChange}
+                            />
+                          </div>
+                        </div>
+
+                        {callError && (
+                          <div className="rd-k44-call-alert error">
+                            <FiAlertCircle />
+                            <span>{callError}</span>
+                          </div>
+                        )}
+
+                        {callSuccess && (
+                          <div className="rd-k44-call-alert success">
+                            <FiCheckCircle />
+                            <span>{callSuccess}</span>
+                          </div>
+                        )}
+
+                        <div className="rd-k44-call-actions">
+                          <span>
+                            {callCase?.updated_by_name
+                              ? `Last updated by ${callCase.updated_by_name}`
+                              : "No previous call update"}
+                          </span>
+
+                          <button type="submit" disabled={savingCall}>
+                            {savingCall ? (
+                              <FiRefreshCw className="rd-k44-spin" />
+                            ) : (
+                              <FiSave />
+                            )}
+
+                            {savingCall ? "Saving..." : "Save Call Details"}
+                          </button>
+                        </div>
+                      </form>
                     ) : (
-                      <form className="rd-k44-call-form" onSubmit={handleSaveWelcome}>
+                      <form
+                        className="rd-k44-call-form"
+                        onSubmit={handleSaveWelcome}
+                      >
                         <div className="rd-k44-call-grid">
                           <div className="rd-k44-field">
-                            <label htmlFor="rdWelcomeContactDate">Contact Date</label>
+                            <label htmlFor="rdWelcomeContactDate">
+                              Contact Date
+                            </label>
                             <input
                               id="rdWelcomeContactDate"
                               type="date"
@@ -1177,7 +1215,9 @@ const handleSaveWelcome = async (e) => {
                           </div>
 
                           <div className="rd-k44-field">
-                            <label htmlFor="rdWelcomeStatus">Welcome Status</label>
+                            <label htmlFor="rdWelcomeStatus">
+                              Welcome Status
+                            </label>
                             <select
                               id="rdWelcomeStatus"
                               name="statusId"
@@ -1195,7 +1235,9 @@ const handleSaveWelcome = async (e) => {
                           </div>
 
                           <div className="rd-k44-field">
-                            <label htmlFor="rdWelcomeSubstatus">Welcome Substatus</label>
+                            <label htmlFor="rdWelcomeSubstatus">
+                              Welcome Substatus
+                            </label>
                             <select
                               id="rdWelcomeSubstatus"
                               name="substatusId"
@@ -1204,7 +1246,9 @@ const handleSaveWelcome = async (e) => {
                               disabled={!welcomeForm.statusId}
                             >
                               <option value="">
-                                {welcomeForm.statusId ? "Select substatus" : "Select status first"}
+                                {welcomeForm.statusId
+                                  ? "Select substatus"
+                                  : "Select status first"}
                               </option>
                               {welcomeSubstatuses.map((substatus) => (
                                 <option key={substatus.id} value={substatus.id}>
@@ -1216,7 +1260,10 @@ const handleSaveWelcome = async (e) => {
 
                           <div className="rd-k44-field">
                             <label htmlFor="rdWelcomeFollowupDate">
-                              Follow-up Date{welcomeForm.callStatus === "Welcome Due" && <span style={{ color: "#e64a19" }}> *</span>}
+                              Follow-up Date
+                              {welcomeForm.callStatus === "Welcome Due" && (
+                                <span style={{ color: "#e64a19" }}> *</span>
+                              )}
                             </label>
                             <input
                               id="rdWelcomeFollowupDate"
@@ -1224,7 +1271,9 @@ const handleSaveWelcome = async (e) => {
                               name="followupDate"
                               value={welcomeForm.followupDate}
                               onChange={handleWelcomeChange}
-                              required={welcomeForm.callStatus === "Welcome Due"}
+                              required={
+                                welcomeForm.callStatus === "Welcome Due"
+                              }
                             />
                           </div>
 
@@ -1259,7 +1308,9 @@ const handleSaveWelcome = async (e) => {
                           </div>
 
                           <div className="rd-k44-field">
-                            <label htmlFor="rdWelcomeCallStatus">Call Status</label>
+                            <label htmlFor="rdWelcomeCallStatus">
+                              Call Status
+                            </label>
                             <select
                               id="rdWelcomeCallStatus"
                               name="callStatus"
@@ -1273,13 +1324,29 @@ const handleSaveWelcome = async (e) => {
                           </div>
 
                           <div className="rd-k44-field rd-k44-voice-field">
-                            <label htmlFor="rdWelcomeCustomerVoice">Customer Voice</label>
+                            <label htmlFor="rdWelcomeCustomerVoice">
+                              Customer Voice
+                            </label>
                             <textarea
                               id="rdWelcomeCustomerVoice"
                               name="customerVoice"
                               rows={2}
                               placeholder="Enter customer feedback or call remarks..."
                               value={welcomeForm.customerVoice}
+                              onChange={handleWelcomeChange}
+                            />
+                          </div>
+                          <div className="rd-k44-field rd-k44-voice-field">
+                            <label htmlFor="rdWelcomeD1Remarks">
+                              D+1 Remarks
+                            </label>
+
+                            <textarea
+                              id="rdWelcomeD1Remarks"
+                              name="d1Remarks"
+                              rows={3}
+                              placeholder="Edit or enter D+1 remarks..."
+                              value={welcomeForm.d1Remarks}
                               onChange={handleWelcomeChange}
                             />
                           </div>
@@ -1351,6 +1418,7 @@ const handleSaveWelcome = async (e) => {
                               <th>Booking Date</th>
                               <th>Phone Number</th>
                               <th>Pincode</th>
+                              <th>D+1 Remarks</th>
                               <th>Customer Voice</th>
                               <th>Call Status</th>
                             </tr>
@@ -1415,6 +1483,13 @@ const handleSaveWelcome = async (e) => {
                                   <HistoryChange
                                     oldValue={item.old_pincode}
                                     newValue={item.new_pincode}
+                                  />
+                                </td>
+
+                                <td className="rd-k44-history-voice">
+                                  <HistoryChange
+                                    oldValue={item.old_d1_remarks}
+                                    newValue={item.new_d1_remarks}
                                   />
                                 </td>
 
