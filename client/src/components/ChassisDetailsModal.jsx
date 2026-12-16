@@ -82,7 +82,7 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
     followupDate: "",
     phoneNumber: "",
     pincode: "",
-    callStatus: "Welcome Due",
+    callStatus: "Feedback",
     customerVoice: "",
     d1Remarks: "",
   });
@@ -191,7 +191,7 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
           followupDate: "",
           phoneNumber: "",
           pincode: "",
-          callStatus: "Welcome Due",
+          callStatus: "Feedback",
           customerVoice: "",
           d1Remarks: "",
         });
@@ -272,7 +272,7 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
             followupDate: currentWelcome?.followup_date || "",
             phoneNumber: currentWelcome?.phone_number || "",
             pincode: currentWelcome?.pincode || "",
-            callStatus: currentWelcome?.call_status || "Welcome Due",
+            callStatus: currentWelcome?.call_status || "Feedback",
             customerVoice: currentWelcome?.customer_voice || "",
 
             // Use the saved Welcome Call remark.
@@ -352,12 +352,27 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
   const formatDate = (date) => {
     if (!date) return "—";
 
-    const dateString = String(date).slice(0, 10);
-    const parts = dateString.split("-");
+    const dateString = String(date).trim();
 
-    if (parts.length !== 3) return "—";
+    // SQL DATE returned directly as YYYY-MM-DD
+    const dateOnlyMatch = dateString.match(/^(\d{4})-(\d{2})-(\d{2})$/);
 
-    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    if (dateOnlyMatch) {
+      const [, year, month, day] = dateOnlyMatch;
+      return `${day}/${month}/${year}`;
+    }
+
+    // ISO timestamp: display using Indian timezone
+    const parsedDate = new Date(dateString);
+
+    if (Number.isNaN(parsedDate.getTime())) return "—";
+
+    return new Intl.DateTimeFormat("en-IN", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    }).format(parsedDate);
   };
 
   const formatDateTime = (date) => {
@@ -582,7 +597,7 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
   const handleSaveWelcome = async (e) => {
     e.preventDefault();
 
-    if (welcomeForm.callStatus === "Welcome Due" && !welcomeForm.followupDate) {
+    if (welcomeForm.callStatus === "Follow-up" && !welcomeForm.followupDate) {
       setWelcomeError("Please select a Follow-up Date.");
       return;
     }
@@ -600,7 +615,6 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
         substatusId: welcomeForm.substatusId || null,
         contactDate: welcomeForm.contactDate || null,
         followupDate: welcomeForm.followupDate || null,
-        d1Remarks: welcomeForm.d1Remarks || "",
       });
 
       const response = await api.get(`/call-section/welcome/${encodedChassis}`);
@@ -668,6 +682,74 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
     } finally {
       setSavingCall(false);
     }
+  };
+
+  const welcomeFeedbackFields = [
+    { key: "d1Remarks", snake: "d1_remarks", label: "D+1 Remarks" },
+    { key: "deliveryTime", snake: "delivery_time", label: "Delivery Time" },
+    { key: "ceremony", snake: "ceremony", label: "Ceremony" },
+    {
+      key: "vehicleCleanness",
+      snake: "vehicle_cleanness",
+      label: "Vehicle Cleanness",
+    },
+    {
+      key: "vehicleCondition",
+      snake: "vehicle_condition",
+      label: "Vehicle Condition",
+    },
+    {
+      key: "featureExplanation",
+      snake: "feature_explanation",
+      label: "Feature Explanation",
+    },
+    {
+      key: "homeInstallation",
+      snake: "home_installation",
+      label: "Home Installation",
+    },
+    { key: "eramConnect", snake: "eram_connect", label: "Eram Connect" },
+    {
+      key: "serviceBooking",
+      snake: "service_booking",
+      label: "Service Booking",
+    },
+    {
+      key: "permanentReg",
+      snake: "permanent_reg",
+      label: "Permanent Registration",
+    },
+    {
+      key: "accessoriesStatus",
+      snake: "accessories_status",
+      label: "Accessories Status",
+    },
+    { key: "shieldStatus", snake: "shield_status", label: "Shield Status" },
+    { key: "rsaStatus", snake: "rsa_status", label: "RSA Status" },
+    {
+      key: "documentHandover",
+      snake: "document_handover",
+      label: "Document Handover",
+    },
+    { key: "refundStatus", snake: "refund_status", label: "Refund Status" },
+    {
+      key: "connectivityApp",
+      snake: "connectivity_app",
+      label: "Connectivity App",
+    },
+    {
+      key: "overallSatisfaction",
+      snake: "overall_satisfaction",
+      label: "Overall Satisfaction",
+    },
+  ];
+
+  const getFeedbackValue = (field) => {
+    const value = sales?.[field.key] ?? sales?.[field.snake];
+
+    return value === null || value === undefined || String(value).trim() === ""
+      ? "—"
+      : String(value);
   };
 
   if (!chassisNumber) return null;
@@ -1199,6 +1281,38 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
                         className="rd-k44-call-form"
                         onSubmit={handleSaveWelcome}
                       >
+                        {/* READ-ONLY DELIVERY FEEDBACK */}
+                        <div className="rd-k44-feedback-panel">
+                          <div className="rd-k44-feedback-heading">
+                            <div>
+                              <h4>Delivery Feedback</h4>
+                              <span>Information received from Sales Data</span>
+                            </div>
+
+                            <span className="rd-k44-feedback-count">
+                              {welcomeFeedbackFields.length} FIELDS
+                            </span>
+                          </div>
+
+                          <div className="rd-k44-feedback-grid">
+                            {welcomeFeedbackFields.map((field) => (
+                              <div
+                                className={`rd-k44-feedback-item ${
+                                  field.key === "d1Remarks"
+                                    ? "remarks-item"
+                                    : ""
+                                }`}
+                                key={field.key}
+                              >
+                                <span>{field.label}</span>
+                                <strong title={getFeedbackValue(field)}>
+                                  {getFeedbackValue(field)}
+                                </strong>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
                         <div className="rd-k44-call-grid">
                           <div className="rd-k44-field">
                             <label htmlFor="rdWelcomeContactDate">
@@ -1261,7 +1375,7 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
                           <div className="rd-k44-field">
                             <label htmlFor="rdWelcomeFollowupDate">
                               Follow-up Date
-                              {welcomeForm.callStatus === "Welcome Due" && (
+                              {welcomeForm.callStatus === "Follow-up" && (
                                 <span style={{ color: "#e64a19" }}> *</span>
                               )}
                             </label>
@@ -1271,9 +1385,7 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
                               name="followupDate"
                               value={welcomeForm.followupDate}
                               onChange={handleWelcomeChange}
-                              required={
-                                welcomeForm.callStatus === "Welcome Due"
-                              }
+                              required={welcomeForm.callStatus === "Follow-up"}
                             />
                           </div>
 
@@ -1318,8 +1430,11 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
                               onChange={handleWelcomeChange}
                               required
                             >
-                              <option value="Welcome Due">Welcome Due</option>
-                              <option value="Completed">Completed</option>
+                              <option value="">Select Call Status</option>
+                              <option value="Feedback">Feedback</option>
+                              <option value="Concern">Concern</option>
+                              <option value="Follow-up">Follow-up</option>
+                              <option value="Satisfied">Satisfied</option>
                             </select>
                           </div>
 
@@ -1336,20 +1451,7 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
                               onChange={handleWelcomeChange}
                             />
                           </div>
-                          <div className="rd-k44-field rd-k44-voice-field">
-                            <label htmlFor="rdWelcomeD1Remarks">
-                              D+1 Remarks
-                            </label>
-
-                            <textarea
-                              id="rdWelcomeD1Remarks"
-                              name="d1Remarks"
-                              rows={3}
-                              placeholder="Edit or enter D+1 remarks..."
-                              value={welcomeForm.d1Remarks}
-                              onChange={handleWelcomeChange}
-                            />
-                          </div>
+                          
                         </div>
 
                         {welcomeError && (

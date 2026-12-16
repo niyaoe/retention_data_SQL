@@ -1877,7 +1877,7 @@ const saveWelcomeCall = async (req, res) => {
             phoneNumber,
             pincode,
             customerVoice,
-            d1Remarks,
+
         } = req.body;
 
         if (!chassisNumber) {
@@ -1891,7 +1891,14 @@ const saveWelcomeCall = async (req, res) => {
         const cleanSubstatusId = substatusId ? Number(substatusId) : null;
         const cleanCallStatus = String(callStatus || "").trim();
 
-        if (!["Welcome Due", "Completed"].includes(cleanCallStatus)) {
+        const allowedWelcomeCallStatuses = [
+            "Feedback",
+            "Concern",
+            "Follow-up",
+            "Satisfied",
+        ];
+
+        if (!allowedWelcomeCallStatuses.includes(cleanCallStatus)) {
             return res.status(400).json({
                 success: false,
                 message: "Select a valid Welcome Call status",
@@ -1909,10 +1916,7 @@ const saveWelcomeCall = async (req, res) => {
         const cleanPincode = String(pincode || "").replace(/\D/g, "");
         const cleanVoice = String(customerVoice || "").trim() || null;
 
-        const cleanD1Remarks =
-            d1Remarks === undefined || d1Remarks === null
-                ? ""
-                : String(d1Remarks).trim();
+
 
         const cleanContactDate = contactDate || null;
         const cleanFollowupDate = followupDate || null;
@@ -1958,10 +1962,10 @@ const saveWelcomeCall = async (req, res) => {
             });
         }
 
-        if (cleanCallStatus === "Welcome Due" && !cleanFollowupDate) {
+        if (cleanCallStatus === "Follow-up" && !cleanFollowupDate) {
             return res.status(400).json({
                 success: false,
-                message: "Follow-up date is required for Welcome Due",
+                message: "Follow-up date is required for Follow-up status",
             });
         }
 
@@ -2069,6 +2073,9 @@ const saveWelcomeCall = async (req, res) => {
         `, [chassisNumber]);
 
         const old = existingRows[0];
+
+        // D+1 Remarks are read-only. Always preserve the existing database value.
+        const cleanD1Remarks = old.d1_remarks || "";
 
         const oldValues = {
             status: old.status_name || null,
@@ -2323,17 +2330,17 @@ const getWelcomeFollowupSummary = async (req, res) => {
 
         const [rows] = await pool.query(
             `
-            SELECT
-                COUNT(*) AS total,
-                COALESCE(
-                    SUM(w.call_status = 'Welcome Due'), 0
-                ) AS due,
-                COALESCE(
-                    SUM(w.call_status = 'Completed'), 0
-                ) AS completed
-            FROM chassis_welcome_calls w
-            ${whereSQL}
-            `,
+    SELECT
+        COUNT(*) AS total,
+        COALESCE(
+            SUM(w.call_status IN ('Feedback', 'Concern', 'Follow-up')), 0
+        ) AS due,
+        COALESCE(
+            SUM(w.call_status = 'Satisfied'), 0
+        ) AS completed
+    FROM chassis_welcome_calls w
+    ${whereSQL}
+    `,
             params
         );
 
@@ -2360,6 +2367,7 @@ const getWelcomeFollowupSummary = async (req, res) => {
 
 // GET WELCOME FOLLOW-UP RECORDS
 
+
 const getWelcomeFollowups = async (req, res) => {
     try {
         const page = Math.max(
@@ -2374,12 +2382,37 @@ const getWelcomeFollowups = async (req, res) => {
 
         const offset = (page - 1) * limit;
         const view = req.query.view || "due";
+        const status = req.query.status;
         const isAdmin = req.user.role === "admin";
 
         if (!["due", "completed", "all"].includes(view)) {
             return res.status(400).json({
                 success: false,
                 message: "Invalid Welcome Call dashboard view",
+            });
+        }
+
+        const allowedStatuses = [
+            "Feedback",
+            "Concern",
+            "Follow-up",
+            "Satisfied",
+        ];
+
+        if (status && !allowedStatuses.includes(status)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid Welcome Call status",
+            });
+        }
+
+        if (
+            (view === "due" && status === "Satisfied") ||
+            (view === "completed" && status && status !== "Satisfied")
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Welcome Call status does not match dashboard view",
             });
         }
 
@@ -2423,11 +2456,19 @@ const getWelcomeFollowups = async (req, res) => {
             params.push(updatedBy);
         }
 
-        // Due / Completed filter.
+        // Main dashboard view.
         if (view === "due") {
-            where.push("w.call_status = 'Welcome Due'");
+            where.push(
+                "w.call_status IN ('Feedback', 'Concern', 'Follow-up')"
+            );
         } else if (view === "completed") {
-            where.push("w.call_status = 'Completed'");
+            where.push("w.call_status = 'Satisfied'");
+        }
+
+        // Individual status filter inside the selected view.
+        if (status) {
+            where.push("w.call_status = ?");
+            params.push(status);
         }
 
         const whereSQL = where.length
@@ -2486,13 +2527,17 @@ const getWelcomeFollowups = async (req, res) => {
 
             ORDER BY
                 CASE
-                    WHEN w.call_status = 'Welcome Due'
+                    WHEN w.call_status IN (
+                        'Feedback', 'Concern', 'Follow-up'
+                    )
                     THEN w.followup_date IS NULL
                     ELSE 0
                 END ASC,
 
                 CASE
-                    WHEN w.call_status = 'Welcome Due'
+                    WHEN w.call_status IN (
+                        'Feedback', 'Concern', 'Follow-up'
+                    )
                     THEN w.followup_date
                     ELSE NULL
                 END ASC,
@@ -2526,6 +2571,7 @@ const getWelcomeFollowups = async (req, res) => {
                 totalPages: Math.ceil(total / limit),
             },
         });
+
     } catch (error) {
         console.error("Get Welcome follow-ups error:", error);
 
@@ -2535,6 +2581,7 @@ const getWelcomeFollowups = async (req, res) => {
         });
     }
 };
+
 
 
 

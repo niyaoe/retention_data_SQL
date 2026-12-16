@@ -137,9 +137,25 @@ function SalesData() {
                   <th>Customer Name</th>
                   <th>PIN Code</th>
                   <th>Mobile Number</th>
-
                   <th>Segment</th>
                   <th>D+1 Remarks</th>
+
+                  <th>Delivery Time</th>
+                  <th>Ceremony</th>
+                  <th>Vehicle Cleanness</th>
+                  <th>Vehicle Condition</th>
+                  <th>Feature Explanation</th>
+                  <th>Home Installation</th>
+                  <th>Eram Connect</th>
+                  <th>Service Booking</th>
+                  <th>Permanent Registration</th>
+                  <th>Accessories Status</th>
+                  <th>Shield Status</th>
+                  <th>RSA Status</th>
+                  <th>Document Handover</th>
+                  <th>Refund Status</th>
+                  <th>Connectivity App</th>
+                  <th>Overall Satisfaction</th>
                 </tr>
               </thead>
 
@@ -149,23 +165,43 @@ function SalesData() {
                     <tr key={record.id}>
                       <td>{record.id}</td>
                       <td>{formatDate(record.delivery_date)}</td>
+
                       <td className="rd-kit-sales-data-chassis">
                         {record.chassis_no || "—"}
                       </td>
+
                       <td>{record.sale_branch || "—"}</td>
                       <td>{record.model_group || "—"}</td>
                       <td>{record.cust_name || "—"}</td>
                       <td>{record.postal_code || "—"}</td>
                       <td>{record.mobile_no || "—"}</td>
                       <td>{record.segment || "—"}</td>
+
                       <td className="rd-kit-sales-data-remarks">
                         {record.d1_remarks || "—"}
                       </td>
+
+                      <td>{record.delivery_time || "—"}</td>
+                      <td>{record.ceremony || "—"}</td>
+                      <td>{record.vehicle_cleanness || "—"}</td>
+                      <td>{record.vehicle_condition || "—"}</td>
+                      <td>{record.feature_explanation || "—"}</td>
+                      <td>{record.home_installation || "—"}</td>
+                      <td>{record.eram_connect || "—"}</td>
+                      <td>{record.service_booking || "—"}</td>
+                      <td>{record.permanent_reg || "—"}</td>
+                      <td>{record.accessories_status || "—"}</td>
+                      <td>{record.shield_status || "—"}</td>
+                      <td>{record.rsa_status || "—"}</td>
+                      <td>{record.document_handover || "—"}</td>
+                      <td>{record.refund_status || "—"}</td>
+                      <td>{record.connectivity_app || "—"}</td>
+                      <td>{record.overall_satisfaction || "—"}</td>
                     </tr>
                   ))
                 ) : (
                   <tr>
-                    <td colSpan="10" className="rd-kit-sales-data-empty">
+                    <td colSpan="26" className="rd-kit-sales-data-empty">
                       No records found
                     </td>
                   </tr>

@@ -1049,3 +1049,36 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+
+.rd-kit-welcome-call-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: #fff0e8;
+  color: #e64a19;
+}
+
+.rd-kit-welcome-call-status-feedback {
+  background: #fff3e0;
+  color: #e65100;
+}
+
+.rd-kit-welcome-call-status-concern {
+  background: #ffebee;
+  color: #c62828;
+}
+
+.rd-kit-welcome-call-status-follow-up {
+  background: #fff8e1;
+  color: #a66b00;
+}
+
+.rd-kit-welcome-call-status-satisfied {
+  background: #e8f5e9;
+  color: #2e7d32;
+}

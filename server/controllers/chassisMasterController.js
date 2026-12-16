@@ -58,6 +58,27 @@ const getChassisMaster = async (req, res) => {
 
         const callStatusFilter = String(req.query.callStatus || "").trim();
 
+        const welcomeCallStatusFilter = String(
+            req.query.welcomeCallStatus || ""
+        ).trim();
+
+        const allowedWelcomeCallStatuses = [
+            "Feedback",
+            "Concern",
+            "Follow-up",
+            "Satisfied",
+        ];
+
+        if (
+            welcomeCallStatusFilter &&
+            !allowedWelcomeCallStatuses.includes(welcomeCallStatusFilter)
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid Welcome Call status",
+            });
+        }
+
         const allowedCallStatuses = ["Closed", "Complaint", "Follow-up"];
 
         if (
@@ -279,6 +300,19 @@ const getChassisMaster = async (req, res) => {
             searchParams.push(callStatusFilter);
         }
 
+        if (welcomeCallStatusFilter) {
+            conditions.push(`
+        EXISTS (
+            SELECT 1
+            FROM chassis_welcome_calls wc_filter
+            WHERE wc_filter.chassis_number = cm.chassis_no
+              AND wc_filter.call_status = ?
+        )
+    `);
+
+            searchParams.push(welcomeCallStatusFilter);
+        }
+
         const whereClause = conditions.length
             ? `WHERE ${conditions.join(" AND ")}`
             : "";
@@ -404,8 +438,8 @@ COALESCE(
 pin_details.districts AS pin_districts,
 
 ccs.status_name AS case_status,
-ccsub.substatus_name AS case_substatus,
 cc.call_status AS call_status
+,wc.call_status AS welcome_call_status
 
 
     FROM (
@@ -463,11 +497,12 @@ LIMIT ? OFFSET ?
 LEFT JOIN chassis_call_cases cc
     ON cc.chassis_number = base.chassis_no
 
+    LEFT JOIN chassis_welcome_calls wc
+    ON wc.chassis_number = base.chassis_no
+
 LEFT JOIN call_case_statuses ccs
     ON ccs.id = cc.status_id
 
-LEFT JOIN call_case_substatuses ccsub
-    ON ccsub.id = cc.substatus_id
 
 LEFT JOIN ro_master_combined last_service
     ON last_service.id = base.latest_free_paid_id
@@ -534,8 +569,8 @@ LEFT JOIN ro_master_combined last_service
                 serviceCount: Number(row.service_count || 0),
 
                 caseStatus: row.case_status || null,
-                caseSubstatus: row.case_substatus || null,
                 callStatus: row.call_status || null,
+                welcomeCallStatus: row.welcome_call_status || null,
 
                 lastSyncedAt: row.updated_at,
                 lastServiceType: row.last_service_type_any || null,
@@ -729,8 +764,26 @@ const getChassisMasterDetails = async (req, res) => {
                     s.model_group,
                     s.cust_name,
                     s.postal_code,
-                    s.mobile_no,
-                    s.d1_remarks,
+s.mobile_no,
+s.d1_remarks,
+
+s.delivery_time,
+s.ceremony,
+s.vehicle_cleanness,
+s.vehicle_condition,
+s.feature_explanation,
+s.home_installation,
+s.eram_connect,
+s.service_booking,
+s.permanent_reg,
+s.accessories_status,
+s.shield_status,
+s.rsa_status,
+s.document_handover,
+s.refund_status,
+s.connectivity_app,
+s.overall_satisfaction,
+
 s.segment AS sales_segment,
 
 COALESCE(
@@ -824,7 +877,26 @@ created_at
                 customerName: master.cust_name,
                 postalCode: master.postal_code,
                 mobileNumber: master.mobile_no,
-                d1Remarks: master.d1_remarks || null,
+
+                d1Remarks: master.d1_remarks,
+
+                deliveryTime: master.delivery_time,
+                ceremony: master.ceremony,
+                vehicleCleanness: master.vehicle_cleanness,
+                vehicleCondition: master.vehicle_condition,
+                featureExplanation: master.feature_explanation,
+                homeInstallation: master.home_installation,
+                eramConnect: master.eram_connect,
+                serviceBooking: master.service_booking,
+                permanentReg: master.permanent_reg,
+                accessoriesStatus: master.accessories_status,
+                shieldStatus: master.shield_status,
+                rsaStatus: master.rsa_status,
+                documentHandover: master.document_handover,
+                refundStatus: master.refund_status,
+                connectivityApp: master.connectivity_app,
+                overallSatisfaction: master.overall_satisfaction,
+
                 segment: master.sales_segment || null,
             }
             : null;

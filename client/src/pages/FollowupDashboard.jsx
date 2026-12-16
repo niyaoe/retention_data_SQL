@@ -43,6 +43,8 @@ function FollowupDashboard() {
   const [mainTab, setMainTab] = useState("service");
 
   const [welcomeView, setWelcomeView] = useState("due");
+  const [welcomeStatusFilter, setWelcomeStatusFilter] = useState("");
+
   const [welcomeSummary, setWelcomeSummary] = useState({
     total: 0,
     due: 0,
@@ -208,6 +210,10 @@ function FollowupDashboard() {
         view: welcomeView,
       };
 
+      if (welcomeView === "due" && welcomeStatusFilter) {
+        params.status = welcomeStatusFilter;
+      }
+
       if (isAdmin && updatedBy) {
         params.updatedBy = updatedBy;
       }
@@ -234,7 +240,7 @@ function FollowupDashboard() {
     } finally {
       setWelcomeLoading(false);
     }
-  }, [welcomePage, welcomeView, isAdmin, updatedBy]);
+  }, [welcomePage, welcomeView, welcomeStatusFilter, isAdmin, updatedBy]);
 
   const loadWelcomeDashboard = useCallback(async () => {
     setError("");
@@ -353,6 +359,13 @@ function FollowupDashboard() {
 
   const handleWelcomeViewChange = (nextView) => {
     setWelcomeView(nextView);
+    setWelcomeStatusFilter("");
+    setWelcomePage(1);
+    setWelcomeSearch("");
+  };
+
+  const handleWelcomeStatusChange = (nextStatus) => {
+    setWelcomeStatusFilter(nextStatus);
     setWelcomePage(1);
     setWelcomeSearch("");
   };
@@ -418,6 +431,10 @@ function FollowupDashboard() {
     if (status === "Complaint") return "complaint";
     if (status === "Follow-up") return "followup";
     return "";
+  };
+
+  const getWelcomeStatusClass = (status) => {
+    return status === "Satisfied" ? "closed" : "followup";
   };
 
   const getUserId = (user) => user.id ?? user._id;
@@ -575,7 +592,7 @@ function FollowupDashboard() {
               <FiFolder />
             </div>
             <div className="rd-fd-stat-info">
-              <span>Welcome Due</span>
+              <span>Open / Due</span>
               <strong>{welcomeSummary.due}</strong>
             </div>
           </div>
@@ -923,7 +940,7 @@ function FollowupDashboard() {
                 onClick={() => handleWelcomeViewChange("due")}
               >
                 <FiFolder />
-                <span>Welcome Due</span>
+                <span>Open / Due</span>
                 <b>{welcomeSummary.due}</b>
               </button>
 
@@ -940,11 +957,29 @@ function FollowupDashboard() {
 
             <div className="rd-fd-toolbar">
               <div className="rd-fd-status-filters">
-                <span className="rd-fd-closed-label">
-                  {welcomeView === "due"
-                    ? "Customers awaiting Welcome Calls"
-                    : "Completed Welcome Calls"}
-                </span>
+                {welcomeView === "due" ? (
+                  [
+                    { label: "All", value: "" },
+                    { label: "Feedback", value: "Feedback" },
+                    { label: "Concern", value: "Concern" },
+                    { label: "Follow-up", value: "Follow-up" },
+                  ].map((item) => (
+                    <button
+                      type="button"
+                      key={item.value || "all"}
+                      className={
+                        welcomeStatusFilter === item.value ? "active" : ""
+                      }
+                      onClick={() => handleWelcomeStatusChange(item.value)}
+                    >
+                      {item.label}
+                    </button>
+                  ))
+                ) : (
+                  <span className="rd-fd-closed-label">
+                    Showing Satisfied Welcome Calls
+                  </span>
+                )}
               </div>
 
               <div className="rd-fd-toolbar-right">
@@ -1023,7 +1058,7 @@ function FollowupDashboard() {
                   <tr>
                     <td colSpan={9} className="rd-fd-empty">
                       <FiFolder />
-                      No {welcomeView === "due" ? "due" : "completed"} Welcome
+                      No {welcomeView === "due" ? "open" : "completed"} Welcome
                       Calls found.
                     </td>
                   </tr>
@@ -1074,11 +1109,9 @@ function FollowupDashboard() {
 
                       <td>
                         <span
-                          className={`rd-fd-call-status ${
-                            item.call_status === "Completed"
-                              ? "closed"
-                              : "followup"
-                          }`}
+                          className={`rd-fd-call-status ${getWelcomeStatusClass(
+                            item.call_status,
+                          )}`}
                         >
                           {item.call_status || "Not set"}
                         </span>

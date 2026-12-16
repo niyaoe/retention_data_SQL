@@ -766,6 +766,24 @@ async function runSalesSync() {
         record.remarks == null || String(record.remarks).trim() === ""
           ? null
           : String(record.remarks).trim(),
+
+        // Welcome Call feedback fields
+        record.delivery_time ?? null,
+        record.ceremony ?? null,
+        record.vehicle_cleanness ?? null,
+        record.vehicle_condition ?? null,
+        record.feature_explanation ?? null,
+        record.home_installation ?? null,
+        record.eram_connect ?? null,
+        record.service_booking ?? null,
+        record.permanent_reg ?? null,
+        record.accessories_status ?? null,
+        record.shield_status ?? null,
+        record.rsa_status ?? null,
+        record.document_handover ?? null,
+        record.refund_status ?? null,
+        record.connectivity_app ?? null,
+        record.overall_satisfaction ?? null,
       ]);
     }
 
@@ -791,7 +809,7 @@ async function runSalesSync() {
       );
 
       const placeholders = batch
-        .map(() => "(?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .map(() => `(${Array(25).fill("?").join(", ")})`)
         .join(", ");
 
       const sql = `
@@ -805,7 +823,24 @@ async function runSalesSync() {
     postal_code,
     mobile_no,
     segment,
-    d1_remarks
+    d1_remarks,
+
+    delivery_time,
+    ceremony,
+    vehicle_cleanness,
+    vehicle_condition,
+    feature_explanation,
+    home_installation,
+    eram_connect,
+    service_booking,
+    permanent_reg,
+    accessories_status,
+    shield_status,
+    rsa_status,
+    document_handover,
+    refund_status,
+    connectivity_app,
+    overall_satisfaction
   )
   VALUES ${placeholders}
 
@@ -815,15 +850,32 @@ async function runSalesSync() {
     model_group = VALUES(model_group),
     cust_name = VALUES(cust_name),
     postal_code = VALUES(postal_code),
-    mobile_no = COALESCE(
-      VALUES(mobile_no),
-      mobile_no
-    ),
+
+    mobile_no = COALESCE(VALUES(mobile_no), mobile_no),
     segment = VALUES(segment),
-    d1_remarks = VALUES(d1_remarks)
+    d1_remarks = VALUES(d1_remarks),
+
+    delivery_time = COALESCE(VALUES(delivery_time), delivery_time),
+    ceremony = COALESCE(VALUES(ceremony), ceremony),
+    vehicle_cleanness = COALESCE(VALUES(vehicle_cleanness), vehicle_cleanness),
+    vehicle_condition = COALESCE(VALUES(vehicle_condition), vehicle_condition),
+    feature_explanation = COALESCE(VALUES(feature_explanation), feature_explanation),
+    home_installation = COALESCE(VALUES(home_installation), home_installation),
+    eram_connect = COALESCE(VALUES(eram_connect), eram_connect),
+    service_booking = COALESCE(VALUES(service_booking), service_booking),
+    permanent_reg = COALESCE(VALUES(permanent_reg), permanent_reg),
+    accessories_status = COALESCE(VALUES(accessories_status), accessories_status),
+    shield_status = COALESCE(VALUES(shield_status), shield_status),
+    rsa_status = COALESCE(VALUES(rsa_status), rsa_status),
+    document_handover = COALESCE(VALUES(document_handover), document_handover),
+    refund_status = COALESCE(VALUES(refund_status), refund_status),
+    connectivity_app = COALESCE(VALUES(connectivity_app), connectivity_app),
+    overall_satisfaction = COALESCE(VALUES(overall_satisfaction), overall_satisfaction)
 `;
 
       await connection.query(sql, batch.flat());
+
+
 
       report.batchesCompleted++;
       report.upsertedRows += batch.length;

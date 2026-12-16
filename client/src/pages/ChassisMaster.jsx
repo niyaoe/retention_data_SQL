@@ -73,6 +73,9 @@ function ChassisMaster() {
     () => getSavedFilters().selectedCallStatus || "",
   );
 
+  const [selectedWelcomeCallStatus, setSelectedWelcomeCallStatus] = useState(
+    () => getSavedFilters().selectedWelcomeCallStatus || "",
+  );
 
   // ========================================
   // FETCH CHASSIS MASTER
@@ -88,6 +91,7 @@ function ChassisMaster() {
     segmentValue = selectedSegment,
     deliveryMonthValue = selectedDeliveryMonth,
     callStatusValue = selectedCallStatus,
+    welcomeCallStatusValue = selectedWelcomeCallStatus,
   ) => {
     try {
       setLoading(true);
@@ -104,7 +108,7 @@ function ChassisMaster() {
           monthValue,
         )}&locationFilter=${encodeURIComponent(
           locationValue.trim(),
-        )}&segment=${encodeURIComponent(segmentValue)}&deliveryMonth=${encodeURIComponent(deliveryMonthValue)}&callStatus=${encodeURIComponent(callStatusValue)}`,
+        )}&segment=${encodeURIComponent(segmentValue)}&deliveryMonth=${encodeURIComponent(deliveryMonthValue)}&callStatus=${encodeURIComponent(callStatusValue)}&welcomeCallStatus=${encodeURIComponent(welcomeCallStatusValue)}`,
       );
 
       setRecords(response.data.records || []);
@@ -144,6 +148,7 @@ function ChassisMaster() {
       saved.selectedSegment || "",
       saved.selectedDeliveryMonth || "",
       saved.selectedCallStatus || "",
+      saved.selectedWelcomeCallStatus || "",
     );
   }, []);
 
@@ -160,6 +165,7 @@ function ChassisMaster() {
         selectedSegment,
         selectedDeliveryMonth,
         selectedCallStatus,
+        selectedWelcomeCallStatus,
       }),
     );
   }, [
@@ -197,10 +203,11 @@ function ChassisMaster() {
     setSelectedSegment("");
     setSelectedDeliveryMonth("");
     setSelectedCallStatus("");
+    setSelectedWelcomeCallStatus("");
 
     sessionStorage.removeItem(CHASSIS_MASTER_STORAGE_KEY);
 
-    fetchChassisMaster(1, "", "", "", "", "", "", "", "");
+    fetchChassisMaster(1, "", "", "", "", "", "", "", "", "");
   };
 
   // ========================================
@@ -325,6 +332,40 @@ function ChassisMaster() {
               <thead>
                 <tr>
                   <th>Chassis Number</th>
+
+                  <th>
+                    <div className="rd-kit-sales-master-th-filter">
+                      <span>Welcome Call Status</span>
+
+                      <select
+                        value={selectedWelcomeCallStatus}
+                        onChange={(e) => {
+                          const value = e.target.value;
+
+                          setSelectedWelcomeCallStatus(value);
+
+                          fetchChassisMaster(
+                            1,
+                            search,
+                            selectedSaleBranch,
+                            selectedDealerBranch,
+                            selectedFreePaidMonth,
+                            locationFilter,
+                            selectedSegment,
+                            selectedDeliveryMonth,
+                            selectedCallStatus,
+                            value,
+                          );
+                        }}
+                      >
+                        <option value="">All Welcome Statuses</option>
+                        <option value="Feedback">Feedback</option>
+                        <option value="Concern">Concern</option>
+                        <option value="Follow-up">Follow-up</option>
+                        <option value="Satisfied">Satisfied</option>
+                      </select>
+                    </div>
+                  </th>
                   <th>
                     <div className="rd-kit-sales-master-th-filter">
                       <span>Delivery Date</span>
@@ -358,6 +399,7 @@ function ChassisMaster() {
                       </select>
                     </div>
                   </th>
+                  
                   <th>
                     <div className="rd-kit-sales-master-th-filter">
                       <span>Sale Branch</span>
@@ -534,7 +576,7 @@ function ChassisMaster() {
                   </th>
                   <th>Service Count</th>
                   <th>Case Status</th>
-                  <th>Case Substatus</th>
+
                   <th>
                     <div className="rd-kit-sales-master-th-filter">
                       <span>Call Status</span>
@@ -586,10 +628,25 @@ function ChassisMaster() {
                           {record.chassisNumber || "—"}
                         </button>
                       </td>
+                      <td>
+                        {record.welcomeCallStatus ? (
+                          <span
+                            className={`rd-kit-welcome-call-status rd-kit-welcome-call-status-${record.welcomeCallStatus
+                              .toLowerCase()
+                              .replace(/[^a-z]+/g, "-")}`}
+                          >
+                            {record.welcomeCallStatus}
+                          </span>
+                        ) : (
+                          <span className="rd-kit-call-status-empty">—</span>
+                        )}
+                      </td>
 
                       {/* SALES DATA */}
 
                       <td>{formatDate(record.salesData?.deliveryDate)}</td>
+
+                      
 
                       <td>{record.salesData?.saleBranch || "—"}</td>
 
@@ -664,15 +721,6 @@ function ChassisMaster() {
                         )}
                       </td>
 
-                      <td>
-                        {record.caseSubstatus ? (
-                          <span className="rd-kit-case-substatus">
-                            {record.caseSubstatus}
-                          </span>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
                       <td>
                         {record.callStatus ? (
                           <span
