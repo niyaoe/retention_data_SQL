@@ -82,7 +82,7 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
     followupDate: "",
     phoneNumber: "",
     pincode: "",
-    callStatus: "Feedback",
+    callStatus: "",
     customerVoice: "",
     d1Remarks: "",
   });
@@ -272,7 +272,7 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
             followupDate: currentWelcome?.followup_date || "",
             phoneNumber: currentWelcome?.phone_number || "",
             pincode: currentWelcome?.pincode || "",
-            callStatus: currentWelcome?.call_status || "Feedback",
+            callStatus: currentWelcome?.call_status || "",
             customerVoice: currentWelcome?.customer_voice || "",
 
             // Use the saved Welcome Call remark.
@@ -982,8 +982,10 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
                       icon={<FiFileText />}
                       label="Registration Number"
                       value={
+                        sales.registrationNumber ||
                         services.find((s) => s.registrationNumber)
-                          ?.registrationNumber
+                          ?.registrationNumber ||
+                        "—"
                       }
                     />
 
@@ -1431,6 +1433,7 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
                               required
                             >
                               <option value="">Select Call Status</option>
+                              <option value="Due">Due</option>
                               <option value="Feedback">Feedback</option>
                               <option value="Concern">Concern</option>
                               <option value="Follow-up">Follow-up</option>
@@ -1451,7 +1454,6 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
                               onChange={handleWelcomeChange}
                             />
                           </div>
-                          
                         </div>
 
                         {welcomeError && (

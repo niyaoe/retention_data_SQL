@@ -1,6 +1,47 @@
 
 const { pool } = require("../config/db");
 
+// Automatically create Welcome Call records and mark eligible chassis as Due.
+const syncWelcomeCallDueStatuses = async () => {
+    // Create the shared parent case for eligible chassis.
+    await pool.query(`
+        INSERT IGNORE INTO chassis_call_cases (chassis_number)
+        SELECT DISTINCT UPPER(TRIM(s.chassis_no))
+        FROM sales_data_combined s
+        WHERE s.delivery_date > '2026-12-01'
+          AND s.delivery_date <= DATE_SUB(CURDATE(), INTERVAL 7 DAY)
+          AND s.chassis_no IS NOT NULL
+          AND TRIM(s.chassis_no) <> ''
+    `);
+
+    // Create a Welcome Call record if one does not already exist.
+    await pool.query(`
+        INSERT IGNORE INTO chassis_welcome_calls
+            (case_id, chassis_number)
+        SELECT
+            c.id,
+            c.chassis_number
+        FROM chassis_call_cases c
+        INNER JOIN sales_data_combined s
+            ON UPPER(TRIM(s.chassis_no)) = c.chassis_number
+        WHERE s.delivery_date > '2026-12-01'
+          AND s.delivery_date <= DATE_SUB(CURDATE(), INTERVAL 7 DAY)
+          AND s.chassis_no IS NOT NULL
+          AND TRIM(s.chassis_no) <> ''
+    `);
+
+    // Only change an empty status. Never overwrite a manually selected status.
+    await pool.query(`
+        UPDATE chassis_welcome_calls w
+        INNER JOIN sales_data_combined s
+            ON UPPER(TRIM(s.chassis_no)) = w.chassis_number
+        SET w.call_status = 'Due'
+        WHERE s.delivery_date > '2026-12-01'
+          AND s.delivery_date <= DATE_SUB(CURDATE(), INTERVAL 7 DAY)
+          AND w.call_status IS NULL
+    `);
+};
+
 // GET ALL ACTIVE CASE STATUSES
 const getCaseStatuses = async (req, res) => {
     try {
@@ -1812,6 +1853,7 @@ const updateWelcomeSubstatus = async (req, res) => {
 // GET CURRENT WELCOME CALL
 const getWelcomeCall = async (req, res) => {
     try {
+        await syncWelcomeCallDueStatuses();
         const chassisNumber = String(req.params.chassisNumber || "")
             .trim()
             .toUpperCase();
@@ -1892,6 +1934,7 @@ const saveWelcomeCall = async (req, res) => {
         const cleanCallStatus = String(callStatus || "").trim();
 
         const allowedWelcomeCallStatuses = [
+            "Due",
             "Feedback",
             "Concern",
             "Follow-up",
@@ -2283,6 +2326,7 @@ const saveWelcomeCall = async (req, res) => {
 
 const getWelcomeFollowupSummary = async (req, res) => {
     try {
+        await syncWelcomeCallDueStatuses();
         const isAdmin = req.user.role === "admin";
         const where = [];
         const params = [];
@@ -2333,7 +2377,7 @@ const getWelcomeFollowupSummary = async (req, res) => {
     SELECT
         COUNT(*) AS total,
         COALESCE(
-            SUM(w.call_status IN ('Feedback', 'Concern', 'Follow-up')), 0
+            SUM(w.call_status IN ('Due', 'Feedback', 'Concern', 'Follow-up')), 0
         ) AS due,
         COALESCE(
             SUM(w.call_status = 'Satisfied'), 0
@@ -2370,6 +2414,7 @@ const getWelcomeFollowupSummary = async (req, res) => {
 
 const getWelcomeFollowups = async (req, res) => {
     try {
+        await syncWelcomeCallDueStatuses();
         const page = Math.max(
             1,
             parseInt(req.query.page, 10) || 1
@@ -2393,6 +2438,7 @@ const getWelcomeFollowups = async (req, res) => {
         }
 
         const allowedStatuses = [
+            "Due",
             "Feedback",
             "Concern",
             "Follow-up",
@@ -2459,7 +2505,7 @@ const getWelcomeFollowups = async (req, res) => {
         // Main dashboard view.
         if (view === "due") {
             where.push(
-                "w.call_status IN ('Feedback', 'Concern', 'Follow-up')"
+                "w.call_status IN ('Due', 'Feedback', 'Concern', 'Follow-up')"
             );
         } else if (view === "completed") {
             where.push("w.call_status = 'Satisfied'");
@@ -2526,21 +2572,21 @@ const getWelcomeFollowups = async (req, res) => {
             ${whereSQL}
 
             ORDER BY
-                CASE
-                    WHEN w.call_status IN (
-                        'Feedback', 'Concern', 'Follow-up'
-                    )
-                    THEN w.followup_date IS NULL
-                    ELSE 0
-                END ASC,
+               CASE
+    WHEN w.call_status IN (
+        'Due', 'Feedback', 'Concern', 'Follow-up'
+    )
+    THEN w.followup_date IS NULL
+    ELSE 0
+END ASC,
 
-                CASE
-                    WHEN w.call_status IN (
-                        'Feedback', 'Concern', 'Follow-up'
-                    )
-                    THEN w.followup_date
-                    ELSE NULL
-                END ASC,
+CASE
+    WHEN w.call_status IN (
+        'Due', 'Feedback', 'Concern', 'Follow-up'
+    )
+    THEN w.followup_date
+    ELSE NULL
+END ASC,
 
                 w.updated_at DESC,
                 w.id DESC

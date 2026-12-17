@@ -132,6 +132,7 @@ function SalesData() {
                   <th>ID</th>
                   <th>Delivery Date</th>
                   <th>Chassis Number</th>
+                  <th>Registration Number</th>
                   <th>Sale Branch</th>
                   <th>Model</th>
                   <th>Customer Name</th>
@@ -169,6 +170,7 @@ function SalesData() {
                       <td className="rd-kit-sales-data-chassis">
                         {record.chassis_no || "—"}
                       </td>
+                      <td>{record.registration_number || "—"}</td>
 
                       <td>{record.sale_branch || "—"}</td>
                       <td>{record.model_group || "—"}</td>
@@ -201,7 +203,7 @@ function SalesData() {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan="26" className="rd-kit-sales-data-empty">
+                    <td colSpan="27" className="rd-kit-sales-data-empty">
                       No records found
                     </td>
                   </tr>

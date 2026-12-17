@@ -11,6 +11,8 @@ import api from "../services/api";
 import "./ChassisMaster.css";
 
 import ChassisDetailsModal from "../components/ChassisDetailsModal";
+import CreateChassisModal from "../components/CreateChassisModal";
+import { FiPlus } from "react-icons/fi";
 
 const CHASSIS_MASTER_STORAGE_KEY = "chassis_master_filters";
 
@@ -39,6 +41,7 @@ function ChassisMaster() {
   const [error, setError] = useState("");
 
   const [selectedChassis, setSelectedChassis] = useState(null);
+  const [showCreateChassis, setShowCreateChassis] = useState(false);
 
   const [selectedSaleBranch, setSelectedSaleBranch] = useState(
     () => getSavedFilters().selectedSaleBranch || "",
@@ -178,6 +181,7 @@ function ChassisMaster() {
     selectedSegment,
     selectedDeliveryMonth,
     selectedCallStatus,
+    selectedWelcomeCallStatus,
   ]);
 
   // ========================================
@@ -304,6 +308,14 @@ function ChassisMaster() {
             <FiX />
             Clear Filters
           </button>
+          <button
+            type="button"
+            className="rd-kit-create-chassis-btn"
+            onClick={() => setShowCreateChassis(true)}
+          >
+            <FiPlus />
+            Create
+          </button>
         </div>
       </div>
 
@@ -359,6 +371,7 @@ function ChassisMaster() {
                         }}
                       >
                         <option value="">All Welcome Statuses</option>
+                        <option value="Due">Due</option>
                         <option value="Feedback">Feedback</option>
                         <option value="Concern">Concern</option>
                         <option value="Follow-up">Follow-up</option>
@@ -399,7 +412,7 @@ function ChassisMaster() {
                       </select>
                     </div>
                   </th>
-                  
+
                   <th>
                     <div className="rd-kit-sales-master-th-filter">
                       <span>Sale Branch</span>
@@ -542,8 +555,7 @@ function ChassisMaster() {
                       </select>
                     </div>
                   </th>
-                  <th>Last Service Type</th>
-                  <th>Last Service Date</th>
+
                   <th>
                     <div className="rd-kit-sales-master-th-filter">
                       <span>Dealer Location</span>
@@ -574,7 +586,7 @@ function ChassisMaster() {
                       </select>
                     </div>
                   </th>
-                  <th>Service Count</th>
+
                   <th>Case Status</th>
 
                   <th>
@@ -646,8 +658,6 @@ function ChassisMaster() {
 
                       <td>{formatDate(record.salesData?.deliveryDate)}</td>
 
-                      
-
                       <td>{record.salesData?.saleBranch || "—"}</td>
 
                       <td>{record.salesData?.modelGroup || "—"}</td>
@@ -692,12 +702,6 @@ function ChassisMaster() {
                         {formatDate(record.lastFreePaidService?.billDate)}
                       </td>
 
-                      {/* NEW: LATEST SERVICE TYPE */}
-                      <td>{record.lastServiceType || "—"}</td>
-
-                      {/* NEW: LATEST SERVICE DATE */}
-                      <td>{formatDate(record.lastServiceDate)}</td>
-
                       <td>
                         {record.lastServiceDealerLocation ||
                           record.lastFreePaidService?.dealerLocation ||
@@ -706,11 +710,6 @@ function ChassisMaster() {
 
                       {/* SERVICE COUNT */}
 
-                      <td>
-                        <span className="rd-kit-sales-master-service-count">
-                          {formatNumber(record.serviceCount)}
-                        </span>
-                      </td>
                       <td>
                         {record.caseStatus ? (
                           <span className="rd-kit-case-status">
@@ -740,7 +739,7 @@ function ChassisMaster() {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan="18" className="rd-kit-sales-master-empty">
+                    <td colSpan="15" className="rd-kit-sales-master-empty">
                       No Chassis Master records found
                     </td>
                   </tr>
@@ -786,6 +785,14 @@ function ChassisMaster() {
         <ChassisDetailsModal
           chassisNumber={selectedChassis}
           onClose={() => setSelectedChassis(null)}
+        />
+      )}
+      {showCreateChassis && (
+        <CreateChassisModal
+          onClose={() => setShowCreateChassis(false)}
+          onCreated={() => {
+            fetchChassisMaster(1);
+          }}
         />
       )}
     </div>

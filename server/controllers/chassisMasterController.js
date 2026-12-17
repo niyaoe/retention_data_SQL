@@ -63,6 +63,7 @@ const getChassisMaster = async (req, res) => {
         ).trim();
 
         const allowedWelcomeCallStatuses = [
+            "Due",
             "Feedback",
             "Concern",
             "Follow-up",
@@ -399,7 +400,7 @@ const getChassisMaster = async (req, res) => {
         base.id,
         base.chassis_no,
         base.sales_data_id,
-        base.service_count,
+       
         base.created_at,
         base.updated_at,
 
@@ -429,8 +430,7 @@ COALESCE(
         last_service.ro_service_advisor AS last_service_advisor,
         last_service.product_name AS last_service_product,
 
-        last_any_service.service_type AS last_service_type_any,
-        last_any_service.bill_date AS last_service_date_any,
+
         last_any_service.dealer_location AS last_service_location_any,
         last_any_branch.branch_name AS last_service_branch_name_any,
 
@@ -447,7 +447,7 @@ cc.call_status AS call_status
             cm.id,
             cm.chassis_no,
             cm.sales_data_id,
-            cm.service_count,
+            
             cm.created_at,
             cm.updated_at,
 
@@ -566,15 +566,14 @@ LEFT JOIN ro_master_combined last_service
                 salesData,
                 segment: row.segment || null,
                 lastFreePaidService,
-                serviceCount: Number(row.service_count || 0),
+
 
                 caseStatus: row.case_status || null,
                 callStatus: row.call_status || null,
                 welcomeCallStatus: row.welcome_call_status || null,
 
                 lastSyncedAt: row.updated_at,
-                lastServiceType: row.last_service_type_any || null,
-                lastServiceDate: row.last_service_date_any || null,
+
                 lastServiceDealerLocation:
                     row.last_service_branch_name_any ||
                     row.last_service_location_any ||
@@ -755,7 +754,7 @@ const getChassisMasterDetails = async (req, res) => {
                     cm.id,
                     cm.chassis_no,
                     cm.sales_data_id,
-                    cm.service_count,
+                    
                     cm.created_at,
                     cm.updated_at,
 
@@ -763,6 +762,7 @@ const getChassisMasterDetails = async (req, res) => {
                     s.sale_branch,
                     s.model_group,
                     s.cust_name,
+                    s.registration_number,
                     s.postal_code,
 s.mobile_no,
 s.d1_remarks,
@@ -875,6 +875,7 @@ created_at
                 saleBranch: master.sale_branch,
                 modelGroup: master.model_group,
                 customerName: master.cust_name,
+                registrationNumber: master.registration_number,
                 postalCode: master.postal_code,
                 mobileNumber: master.mobile_no,
 
@@ -913,7 +914,7 @@ created_at
             segment: master.segment || null,
 
             serviceRecords,
-            serviceCount: Number(master.service_count || 0),
+
 
             sourceSalesId: master.sales_data_id,
             createdAt: master.created_at,
@@ -1005,8 +1006,211 @@ const updateSalesContactDetails = async (req, res) => {
 };
 
 
+
+const getCreateChassisOptions = async (req, res) => {
+    try {
+        const [models] = await pool.query(`
+            SELECT id, model_group, sub_segment
+            FROM model_master
+            WHERE is_active = 1
+            ORDER BY model_group
+        `);
+
+        const [branches] = await pool.query(`
+            SELECT DISTINCT sale_branch
+            FROM sales_data_combined
+            WHERE sale_branch IS NOT NULL
+              AND TRIM(sale_branch) <> ''
+            ORDER BY sale_branch
+        `);
+
+        return res.json({
+            success: true,
+            models,
+            branches: branches.map(row => row.sale_branch),
+        });
+    } catch (error) {
+        console.error("Create Chassis Options Error:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to load chassis form options",
+        });
+    }
+};
+
+
+
+const createChassis = async (req, res) => {
+    let connection;
+    let transactionStarted = false;
+
+    try {
+        connection = await pool.getConnection();
+
+        const chassisNumber = String(req.body.chassisNumber || "")
+            .trim()
+            .toUpperCase();
+
+        const modelGroup = String(req.body.modelGroup || "").trim();
+        const mobileNumber = String(req.body.mobileNumber || "").trim();
+        const address = String(req.body.address || "").trim();
+        const postalCode = String(req.body.postalCode || "").trim();
+        const customerName = String(req.body.customerName || "").trim();
+
+        const registrationNumber = String(
+            req.body.registrationNumber || ""
+        ).trim().toUpperCase();
+
+        const saleBranchInput = String(
+            req.body.saleBranch || ""
+        ).trim();
+
+        const customSaleBranch = String(
+            req.body.customSaleBranch || ""
+        ).trim();
+
+        // Resolve actual branch name
+        const saleBranch =
+            saleBranchInput === "Other"
+                ? customSaleBranch
+                : saleBranchInput;
+
+        // Required field validation
+        if (!chassisNumber || !modelGroup || !saleBranch || !customerName) {
+            return res.status(400).json({
+                success: false,
+                message: "Please fill all required fields",
+            });
+        }
+
+        if (!/^\d{10}$/.test(mobileNumber)) {
+            return res.status(400).json({
+                success: false,
+                message: "Phone number must contain exactly 10 digits",
+            });
+        }
+
+        if (!/^\d{6}$/.test(postalCode)) {
+            return res.status(400).json({
+                success: false,
+                message: "PIN code must contain exactly 6 digits",
+            });
+        }
+
+        // Validate selected model and retrieve sub_segment
+        const [modelRows] = await connection.query(
+            `SELECT model_group, sub_segment
+             FROM model_master
+             WHERE model_group = ? AND is_active = 1
+             LIMIT 1`,
+            [modelGroup]
+        );
+
+        if (!modelRows.length) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid or inactive model selected",
+            });
+        }
+
+        const segment = modelRows[0].sub_segment;
+
+        await connection.beginTransaction();
+        transactionStarted = true;
+
+        // Check duplicate chassis
+        const [existing] = await connection.query(
+            `SELECT id
+             FROM chassis_master
+             WHERE chassis_no = ?
+             LIMIT 1`,
+            [chassisNumber]
+        );
+
+        if (existing.length) {
+            await connection.rollback();
+            transactionStarted = false;
+
+            return res.status(409).json({
+                success: false,
+                message: "This chassis number already exists",
+            });
+        }
+
+        // Insert sales data
+        const [salesResult] = await connection.query(
+            `INSERT INTO sales_data_combined
+                (
+                    chassis_no,
+                    registration_number,
+                    sale_branch,
+                    model_group,
+                    cust_name,
+                    address,
+                    postal_code,
+                    mobile_no,
+                    segment
+                )
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+                chassisNumber,
+                registrationNumber || null,
+                saleBranch,
+                modelGroup,
+                customerName,
+                address || null,
+                postalCode,
+                mobileNumber,
+                segment,
+            ]
+        );
+
+        const salesDataId = salesResult.insertId;
+
+        // Insert chassis master
+        await connection.query(
+            `INSERT INTO chassis_master
+                (chassis_no, sales_data_id, service_count)
+             VALUES (?, ?, 0)`,
+            [chassisNumber, salesDataId]
+        );
+
+        await connection.commit();
+        transactionStarted = false;
+
+        return res.status(201).json({
+            success: true,
+            message: "Chassis created successfully",
+            chassisNumber,
+            salesDataId,
+        });
+
+    } catch (error) {
+        if (connection && transactionStarted) {
+            await connection.rollback();
+        }
+
+        console.error("Create Chassis Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to create chassis",
+        });
+
+    } finally {
+        if (connection) {
+            connection.release();
+        }
+    }
+};
+
+
+
+
 module.exports = {
     getChassisMaster,
     getChassisMasterDetails,
-    updateSalesContactDetails
+    updateSalesContactDetails,
+    getCreateChassisOptions,
+    createChassis,
 };

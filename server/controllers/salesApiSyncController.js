@@ -757,6 +757,7 @@ async function runSalesSync() {
       mappedRecords.push([
         deliveryDate,
         chassis,
+        normalize(record.Registration_Number) || null, // NEW
         branchName,
         model.modelGroup,
         record.Customer_Name || null,
@@ -809,7 +810,7 @@ async function runSalesSync() {
       );
 
       const placeholders = batch
-        .map(() => `(${Array(25).fill("?").join(", ")})`)
+        .map(() => `(${Array(26).fill("?").join(", ")})`)
         .join(", ");
 
       const sql = `
@@ -817,6 +818,7 @@ async function runSalesSync() {
   (
     delivery_date,
     chassis_no,
+    registration_number,
     sale_branch,
     model_group,
     cust_name,
@@ -846,6 +848,10 @@ async function runSalesSync() {
 
   ON DUPLICATE KEY UPDATE
     delivery_date = VALUES(delivery_date),
+    registration_number = COALESCE(
+    NULLIF(VALUES(registration_number), ''),
+    registration_number
+  ),
     sale_branch = VALUES(sale_branch),
     model_group = VALUES(model_group),
     cust_name = VALUES(cust_name),
