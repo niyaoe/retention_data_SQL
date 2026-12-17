@@ -442,6 +442,7 @@ function ChassisMaster() {
                       </select>
                     </div>
                   </th>
+                  <th>Service Action</th>
                   <th>Model</th>
                   <th>Customer Name</th>
                   <th>PIN Code</th>
@@ -660,9 +661,27 @@ function ChassisMaster() {
 
                       <td>{record.salesData?.saleBranch || "—"}</td>
 
+                      <td
+                        className="rd-kit-service-action-cell"
+                        style={{
+                          whiteSpace: "pre-line",
+                          minWidth: "260px",
+                        }}
+                        title={
+                          record.serviceActionDetails || "No service action"
+                        }
+                      >
+                        {record.serviceActionDetails || "—"}
+                      </td>
+
                       <td>{record.salesData?.modelGroup || "—"}</td>
 
-                      <td>{record.salesData?.customerName || "—"}</td>
+                      <td
+                        className="rd-kit-customer-name-cell"
+                        title={record.salesData?.customerName || "—"}
+                      >
+                        <span>{record.salesData?.customerName || "—"}</span>
+                      </td>
 
                       <td>{record.salesData?.postalCode || "—"}</td>
 
@@ -739,7 +758,7 @@ function ChassisMaster() {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan="15" className="rd-kit-sales-master-empty">
+                    <td colSpan="16" className="rd-kit-sales-master-empty">
                       No Chassis Master records found
                     </td>
                   </tr>

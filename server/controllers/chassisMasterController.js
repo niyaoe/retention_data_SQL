@@ -438,9 +438,9 @@ COALESCE(
 pin_details.districts AS pin_districts,
 
 ccs.status_name AS case_status,
-cc.call_status AS call_status
-,wc.call_status AS welcome_call_status
-
+cc.call_status AS call_status,
+wc.call_status AS welcome_call_status,
+sa.service_action_details AS service_action_details
 
     FROM (
         SELECT
@@ -492,7 +492,37 @@ LEFT JOIN chassis_service_summary css
     cm.id DESC
 LIMIT ? OFFSET ?
 
-    ) AS base
+) AS base
+
+/* SERVICE ACTION DETAILS */
+LEFT JOIN (
+    SELECT
+        UPPER(TRIM(chassis)) COLLATE utf8mb4_unicode_ci AS chassis_number,
+
+        GROUP_CONCAT(
+            DISTINCT CONCAT_WS(
+                ' - ',
+                NULLIF(TRIM(complaint_code), ''),
+                NULLIF(TRIM(complaint_description), '')
+            )
+            ORDER BY complaint_code
+            SEPARATOR '\n'
+        ) AS service_action_details
+
+    FROM service_action
+
+    WHERE chassis IS NOT NULL
+      AND TRIM(chassis) <> ''
+      AND (
+          NULLIF(TRIM(complaint_code), '') IS NOT NULL
+          OR NULLIF(TRIM(complaint_description), '') IS NOT NULL
+      )
+
+    GROUP BY UPPER(TRIM(chassis)) COLLATE utf8mb4_unicode_ci
+
+) sa
+    ON sa.chassis_number COLLATE utf8mb4_unicode_ci =
+   UPPER(TRIM(base.chassis_no)) COLLATE utf8mb4_unicode_ci
 
 LEFT JOIN chassis_call_cases cc
     ON cc.chassis_number = base.chassis_no
@@ -566,6 +596,9 @@ LEFT JOIN ro_master_combined last_service
                 salesData,
                 segment: row.segment || null,
                 lastFreePaidService,
+
+                serviceActionDetails:
+                    row.service_action_details || null,
 
 
                 caseStatus: row.case_status || null,
