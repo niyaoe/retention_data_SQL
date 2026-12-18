@@ -2,6 +2,43 @@
 const bcrypt = require("bcryptjs");
 const { pool } = require("../config/db");
 
+// Validate and normalize branch IDs
+const normalizeBranchIds = (branchIds) => {
+  if (!Array.isArray(branchIds) || branchIds.length === 0) {
+    return null;
+  }
+
+  const ids = branchIds.map(Number);
+
+  if (
+    ids.some((id) => !Number.isInteger(id) || id <= 0) ||
+    new Set(ids).size !== ids.length
+  ) {
+    return null;
+  }
+
+  return ids;
+};
+
+// Validate active branches
+const validateBranches = async (connection, branchIds) => {
+  if (!branchIds || branchIds.length === 0) return false;
+
+  const placeholders = branchIds.map(() => "?").join(",");
+
+  const [rows] = await connection.query(
+    `
+      SELECT id
+      FROM branch_master
+      WHERE id IN (${placeholders})
+        AND is_active = 1
+    `,
+    branchIds
+  );
+
+  return rows.length === branchIds.length;
+};
+
 // Get user with branch information
 const getUserById = async (id) => {
   const [rows] = await pool.query(
@@ -35,93 +72,166 @@ const getUserById = async (id) => {
 
   const branch = row.branch_id
     ? {
-        _id: row.branch_id,
-        id: row.branch_id,
-        branchName: row.branch_name,
-        locationCode: row.location_code,
-        branchShort: row.branch_short,
-      }
+      _id: row.branch_id,
+      id: row.branch_id,
+      branchName: row.branch_name,
+      locationCode: row.location_code,
+      branchShort: row.branch_short,
+    }
     : null;
+
+  let branches = branch ? [branch] : [];
+
+  // Load all assigned branches for managers
+  if (row.role === "manager") {
+    const [branchRows] = await pool.query(
+      `
+        SELECT
+          b.id AS branch_id,
+          b.branch_name,
+          b.location_code,
+          b.branch_short
+        FROM user_branch_access uba
+        INNER JOIN branch_master b
+          ON b.id = uba.branch_id
+        WHERE uba.user_id = ?
+        ORDER BY b.branch_name ASC
+      `,
+      [id]
+    );
+
+    branches = branchRows.map((b) => ({
+      id: b.branch_id,
+      _id: b.branch_id,
+      branchName: b.branch_name,
+      locationCode: b.location_code,
+      branchShort: b.branch_short,
+    }));
+  }
 
   return {
     _id: row.id,
     id: row.id,
     username: row.username,
     name: row.full_name,
+    fullName: row.full_name,
     email: row.email,
     phone: row.phone,
     role: row.role,
     branchId: branch,
+    branches,
+    branchIds: branches.map((b) => Number(b.id)),
+    hasAllBranches: row.role === "admin",
     status: Number(row.is_active) === 1 ? "active" : "inactive",
+    isActive: Number(row.is_active) === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
 };
 
-// CREATE USER
+// CREATE USER OR MANAGER
 const createUser = async (req, res) => {
-  try {
-    const { name, email, password, branchId } = req.body;
+  let connection;
 
-    if (!name || !email || !password || !branchId) {
+  try {
+    const {
+      name,
+      email,
+      password,
+      role = "user",
+      branchId,
+      branchIds,
+    } = req.body;
+
+    if (!name || !email || !password) {
       return res.status(400).json({
         success: false,
-        message: "Name, email, password and branch are required.",
+        message: "Name, email and password are required.",
       });
     }
 
-    if (password.length < 8) {
+    if (!["user", "manager"].includes(role)) {
+      return res.status(400).json({
+        success: false,
+        message: "Only user and manager accounts can be created here.",
+      });
+    }
+
+    if (typeof password !== "string" || password.length < 8) {
       return res.status(400).json({
         success: false,
         message: "Password must contain at least 8 characters.",
       });
     }
 
-    const normalizedEmail = email.trim().toLowerCase();
     const normalizedName = name.trim();
-    const normalizedBranchId = Number(branchId);
+    const normalizedEmail = email.trim().toLowerCase();
 
-    if (!normalizedName || !normalizedEmail || !Number.isInteger(normalizedBranchId) || normalizedBranchId <= 0) {
+    if (!normalizedName || !normalizedEmail) {
       return res.status(400).json({
         success: false,
-        message: "Please provide valid user and branch details.",
+        message: "Please provide valid name and email.",
       });
     }
 
-    const [existingUsers] = await pool.query(
+    let assignedBranchIds;
+
+    if (role === "user") {
+      const id = Number(branchId);
+
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({
+          success: false,
+          message: "Please select a valid branch.",
+        });
+      }
+
+      assignedBranchIds = [id];
+    } else {
+      assignedBranchIds = normalizeBranchIds(branchIds);
+
+      if (!assignedBranchIds) {
+        return res.status(400).json({
+          success: false,
+          message: "Select at least one valid branch for the manager.",
+        });
+      }
+    }
+
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+
+    const [existingUsers] = await connection.query(
       "SELECT id FROM users WHERE email = ? LIMIT 1",
       [normalizedEmail]
     );
 
     if (existingUsers.length) {
+      await connection.rollback();
+
       return res.status(409).json({
         success: false,
         message: "Email already exists.",
       });
     }
 
-    const [branches] = await pool.query(
-      `
-        SELECT id
-        FROM branch_master
-        WHERE id = ? AND is_active = 1
-        LIMIT 1
-      `,
-      [normalizedBranchId]
+    const validBranches = await validateBranches(
+      connection,
+      assignedBranchIds
     );
 
-    if (!branches.length) {
+    if (!validBranches) {
+      await connection.rollback();
+
       return res.status(404).json({
         success: false,
-        message: "Active branch not found.",
+        message: "One or more selected active branches were not found.",
       });
     }
 
     const hashedPassword = await bcrypt.hash(password, 12);
 
-    // Existing schema requires username.
-    // Email is used as the unique username.
-    const [result] = await pool.query(
+    const [result] = await connection.query(
       `
         INSERT INTO users
         (
@@ -133,26 +243,47 @@ const createUser = async (req, res) => {
           branch_id,
           is_active
         )
-        VALUES (?, ?, ?, ?, 'user', ?, 1)
+        VALUES (?, ?, ?, ?, ?, ?, 1)
       `,
       [
         normalizedEmail,
         normalizedEmail,
         hashedPassword,
         normalizedName,
-        normalizedBranchId,
+        role,
+        role === "user" ? assignedBranchIds[0] : null,
       ]
     );
 
-    const createdUser = await getUserById(result.insertId);
+    const userId = result.insertId;
+
+    if (role === "manager") {
+      const values = assignedBranchIds.map((branch) => [
+        userId,
+        branch,
+      ]);
+
+      await connection.query(
+        `
+          INSERT INTO user_branch_access (user_id, branch_id)
+          VALUES ?
+        `,
+        [values]
+      );
+    }
+
+    await connection.commit();
+
+    const createdUser = await getUserById(userId);
 
     return res.status(201).json({
       success: true,
-      message: "User created successfully.",
+      message: `${role === "manager" ? "Manager" : "User"} created successfully.`,
       user: createdUser,
     });
-
   } catch (error) {
+    if (connection) await connection.rollback();
+
     console.error("Create user error:", error);
 
     if (error.code === "ER_DUP_ENTRY") {
@@ -166,6 +297,8 @@ const createUser = async (req, res) => {
       success: false,
       message: "Failed to create user.",
     });
+  } finally {
+    if (connection) connection.release();
   }
 };
 
@@ -189,7 +322,6 @@ const getUsers = async (req, res) => {
       count: users.length,
       users,
     });
-
   } catch (error) {
     console.error("Get users error:", error);
 
@@ -200,11 +332,21 @@ const getUsers = async (req, res) => {
   }
 };
 
-// UPDATE USER
+// UPDATE USER OR MANAGER
 const updateUser = async (req, res) => {
+  let connection;
+
   try {
     const id = Number(req.params.id);
-    const { name, email, password, branchId } = req.body;
+
+    const {
+      name,
+      email,
+      password,
+      role,
+      branchId,
+      branchIds,
+    } = req.body;
 
     if (!Number.isInteger(id) || id <= 0) {
       return res.status(400).json({
@@ -222,18 +364,32 @@ const updateUser = async (req, res) => {
       });
     }
 
-    if (user.role !== "user") {
+    if (!["user", "manager"].includes(user.role)) {
       return res.status(403).json({
         success: false,
         message: "Admin accounts cannot be edited here.",
       });
     }
 
+    const newRole = role === undefined ? user.role : role;
+
+    if (!["user", "manager"].includes(newRole)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid role.",
+      });
+    }
+
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+
     const updates = [];
     const values = [];
 
     if (name !== undefined) {
       if (typeof name !== "string" || !name.trim()) {
+        await connection.rollback();
+
         return res.status(400).json({
           success: false,
           message: "Name cannot be empty.",
@@ -246,6 +402,8 @@ const updateUser = async (req, res) => {
 
     if (email !== undefined) {
       if (typeof email !== "string" || !email.trim()) {
+        await connection.rollback();
+
         return res.status(400).json({
           success: false,
           message: "Email cannot be empty.",
@@ -254,12 +412,14 @@ const updateUser = async (req, res) => {
 
       const normalizedEmail = email.trim().toLowerCase();
 
-      const [existingUsers] = await pool.query(
+      const [existingUsers] = await connection.query(
         "SELECT id FROM users WHERE email = ? AND id <> ? LIMIT 1",
         [normalizedEmail, id]
       );
 
       if (existingUsers.length) {
+        await connection.rollback();
+
         return res.status(409).json({
           success: false,
           message: "Email already exists.",
@@ -270,39 +430,74 @@ const updateUser = async (req, res) => {
       values.push(normalizedEmail, normalizedEmail);
     }
 
-    if (branchId !== undefined) {
-      const normalizedBranchId = Number(branchId);
+    let assignedBranchIds = null;
 
-      if (!Number.isInteger(normalizedBranchId) || normalizedBranchId <= 0) {
+    if (newRole === "user") {
+      // Existing user keeps their branch unless a new one is supplied.
+      // Switching manager -> user requires a branchId.
+      const selectedBranch =
+        branchId !== undefined
+          ? Number(branchId)
+          : user.role === "user"
+            ? Number(user.branchId?.id)
+            : null;
+
+      if (
+        !Number.isInteger(selectedBranch) ||
+        selectedBranch <= 0
+      ) {
+        await connection.rollback();
+
         return res.status(400).json({
           success: false,
-          message: "Please select a valid branch.",
+          message: "Please select a valid branch for the user.",
         });
       }
 
-      const [branches] = await pool.query(
-        `
-          SELECT id
-          FROM branch_master
-          WHERE id = ? AND is_active = 1
-          LIMIT 1
-        `,
-        [normalizedBranchId]
-      );
+      assignedBranchIds = [selectedBranch];
+    } else {
+      // Manager keeps existing assignments if branchIds is omitted.
+      // Switching user -> manager requires branchIds.
+      if (branchIds !== undefined) {
+        assignedBranchIds = normalizeBranchIds(branchIds);
+      } else if (user.role === "manager") {
+        assignedBranchIds = normalizeBranchIds(user.branchIds);
+      }
 
-      if (!branches.length) {
-        return res.status(404).json({
+      if (!assignedBranchIds) {
+        await connection.rollback();
+
+        return res.status(400).json({
           success: false,
-          message: "Active branch not found.",
+          message: "Select at least one valid branch for the manager.",
         });
       }
-
-      updates.push("branch_id = ?");
-      values.push(normalizedBranchId);
     }
+
+    const validBranches = await validateBranches(
+      connection,
+      assignedBranchIds
+    );
+
+    if (!validBranches) {
+      await connection.rollback();
+
+      return res.status(404).json({
+        success: false,
+        message: "One or more selected active branches were not found.",
+      });
+    }
+
+    updates.push("role = ?", "branch_id = ?");
+    values.push(
+      newRole,
+      newRole === "user" ? assignedBranchIds[0] : null
+    );
 
     if (password !== undefined && password !== "") {
       if (typeof password !== "string" || password.length < 8) {
+        await connection.rollback();
+
         return res.status(400).json({
           success: false,
           message: "Password must contain at least 8 characters.",
@@ -315,24 +510,46 @@ const updateUser = async (req, res) => {
       values.push(hashedPassword);
     }
 
-    if (updates.length > 0) {
-      values.push(id);
+    values.push(id);
 
-      await pool.query(
-        `UPDATE users SET ${updates.join(", ")} WHERE id = ?`,
-        values
+    await connection.query(
+      `UPDATE users SET ${updates.join(", ")} WHERE id = ?`,
+      values
+    );
+
+    // Replace manager assignments, or clear them when switching to user.
+    await connection.query(
+      "DELETE FROM user_branch_access WHERE user_id = ?",
+      [id]
+    );
+
+    if (newRole === "manager") {
+      const mappingValues = assignedBranchIds.map((branch) => [
+        id,
+        branch,
+      ]);
+
+      await connection.query(
+        `
+          INSERT INTO user_branch_access (user_id, branch_id)
+          VALUES ?
+        `,
+        [mappingValues]
       );
     }
+
+    await connection.commit();
 
     const updatedUser = await getUserById(id);
 
     return res.status(200).json({
       success: true,
-      message: "User updated successfully.",
+      message: `${newRole === "manager" ? "Manager" : "User"} updated successfully.`,
       user: updatedUser,
     });
-
   } catch (error) {
+    if (connection) await connection.rollback();
+
     console.error("Update user error:", error);
 
     if (error.code === "ER_DUP_ENTRY") {
@@ -346,10 +563,12 @@ const updateUser = async (req, res) => {
       success: false,
       message: "Failed to update user.",
     });
+  } finally {
+    if (connection) connection.release();
   }
 };
 
-// ACTIVATE / DEACTIVATE USER
+// ACTIVATE / DEACTIVATE USER OR MANAGER
 const updateUserStatus = async (req, res) => {
   try {
     const id = Number(req.params.id);
@@ -378,7 +597,7 @@ const updateUserStatus = async (req, res) => {
       });
     }
 
-    if (user.role !== "user") {
+    if (!["user", "manager"].includes(user.role)) {
       return res.status(403).json({
         success: false,
         message: "Admin account status cannot be changed here.",
@@ -394,10 +613,9 @@ const updateUserStatus = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: `User ${status} successfully.`,
+      message: `${user.role === "manager" ? "Manager" : "User"} ${status} successfully.`,
       user: updatedUser,
     });
-
   } catch (error) {
     console.error("Update user status error:", error);
 

@@ -999,3 +999,22 @@
     width: 100%;
   }
 }
+
+
+.rd-tpc-user-filter select {
+    height: 38px;
+    min-width: 190px;
+    padding: 0 12px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    background: #fff;
+    color: #333;
+    font-size: 13px;
+    outline: none;
+    cursor: pointer;
+}
+
+.rd-tpc-user-filter select:focus {
+    border-color: #e64a19;
+    box-shadow: 0 0 0 2px rgba(230, 74, 25, 0.1);
+}

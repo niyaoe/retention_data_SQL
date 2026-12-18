@@ -12,19 +12,40 @@ const {
 
 const { protect } = require("../middleware/authMiddleware");
 
-// Get chassis list
+const {
+  verifyChassisExcelApiKey,
+} = require("../middleware/chassisExcelApiKey");
+
+// ========================================
+// EXTERNAL EXCEL API - READ ONLY
+// ========================================
+
+// Excel: Get chassis list
+router.get(
+  "/excel",
+  verifyChassisExcelApiKey,
+  getChassisMaster
+);
+
+// Excel: Get individual chassis details
+router.get(
+  "/excel/:chassisNumber",
+  verifyChassisExcelApiKey,
+  getChassisMasterDetails
+);
+
+// ========================================
+// EXISTING APPLICATION ROUTES
+// ========================================
+
 router.get("/", protect, getChassisMaster);
 
-// Get create form dropdown options
 router.get("/create-options", protect, getCreateChassisOptions);
 
-// Create new chassis
 router.post("/", protect, createChassis);
 
-// Get chassis details
 router.get("/:chassisNumber", protect, getChassisMasterDetails);
 
-// Update sales contact details
 router.put(
   "/:chassisNumber/sales-contact",
   protect,

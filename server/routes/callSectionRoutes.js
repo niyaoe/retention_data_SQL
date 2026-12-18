@@ -16,6 +16,7 @@ const {
 
     getFollowupSummary,
     getFollowups,
+    getManagerTelecallers, 
 
 
     getWelcomeStatuses,
@@ -94,6 +95,14 @@ router.get("/followups/summary", protect, getFollowupSummary);
 
 router.get("/followups", protect, getFollowups);
 
+// MANAGER TELECALLER LIST
+router.get(
+    "/followups/telecallers",
+    protect,
+    authorize("manager"),
+    getManagerTelecallers
+);
+
 // TELECALLER DASHBOARD
 router.get(
     "/telecaller-dashboard",
@@ -170,6 +179,7 @@ router.get(
 router.put(
     "/welcome/:chassisNumber",
     protect,
+    authorize("admin", "user"),
     saveWelcomeCall
 );
 
@@ -177,7 +187,7 @@ router.put(
 
 router.get("/:chassisNumber", protect, getCallCase);
 
-router.put("/:chassisNumber", protect, saveCallCase);
+router.put("/:chassisNumber", protect, authorize("admin", "user"), saveCallCase);
 
 router.get("/:chassisNumber/history", protect, getCallCaseHistory);
 

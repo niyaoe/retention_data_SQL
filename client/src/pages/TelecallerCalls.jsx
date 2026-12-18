@@ -24,6 +24,10 @@ const getTodayDate = () => {
 function TelecallerCalls() {
   const { user } = useOutletContext();
   const isAdmin = user?.role === "admin";
+  const isManager = user?.role === "manager";
+
+  const [selectedUserId, setSelectedUserId] = useState("");
+  const [managerUsers, setManagerUsers] = useState([]);
 
   const [data, setData] = useState([]);
 
@@ -47,6 +51,7 @@ function TelecallerCalls() {
     selectedBranches = branchIds,
     selectedFromDate = fromDate,
     selectedToDate = toDate,
+    selectedUser = selectedUserId,
   ) => {
     try {
       if (!selectedFromDate || !selectedToDate) {
@@ -67,6 +72,10 @@ function TelecallerCalls() {
       params.set("fromDate", selectedFromDate);
       params.set("toDate", selectedToDate);
 
+      if (isManager && selectedUser) {
+        params.set("userId", selectedUser);
+      }
+
       if (selectedBranches.length) {
         params.set("branchIds", selectedBranches.join(","));
       }
@@ -84,6 +93,7 @@ function TelecallerCalls() {
       });
 
       setBranches(response.data.branches || []);
+      setManagerUsers(response.data.users || []);
     } catch (err) {
       console.error(err);
 
@@ -117,22 +127,24 @@ function TelecallerCalls() {
 
   const applyFilters = () => {
     setDropdownOpen(false);
-    fetchData(branchIds, fromDate, toDate);
+
+    fetchData(branchIds, fromDate, toDate, selectedUserId);
   };
 
   const resetFilters = () => {
     const today = getTodayDate();
 
     setBranchIds([]);
+    setSelectedUserId("");
     setFromDate(today);
     setToDate(today);
     setDropdownOpen(false);
 
-    fetchData([], today, today);
+    fetchData([], today, today, "");
   };
 
   const refreshDashboard = () => {
-    fetchData(branchIds, fromDate, toDate);
+    fetchData(branchIds, fromDate, toDate, selectedUserId);
   };
 
   const allBranchesSelected =
@@ -253,6 +265,28 @@ function TelecallerCalls() {
                 />
               </div>
             </div>
+            {isManager && (
+              <div className="rd-tpc-user-filter">
+                <select
+                  value={selectedUserId}
+                  onChange={(e) => setSelectedUserId(e.target.value)}
+                  aria-label="Filter by telecaller"
+                >
+                  <option value="">All My Telecallers</option>
+
+                  {managerUsers.map((user) => (
+                    <option key={user.id} value={user.id}>
+                      {user.fullName}
+                      {user.branchShort
+                        ? ` (${user.branchShort})`
+                        : user.branchName
+                          ? ` (${user.branchName})`
+                          : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             {isAdmin && (
               <>
                 <div className="rd-tpc-branch-filter">

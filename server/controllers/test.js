@@ -1,0 +1,769 @@
+const getChassisMaster = async (req, res) => {
+    try {
+
+        const controllerStartedAt = Date.now();
+        const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+
+        const limit = Math.min(
+            100,
+            Math.max(1, Number.parseInt(req.query.limit, 10) || 25),
+        );
+
+        const search = String(req.query.search || "").trim();
+        const offset = (page - 1) * limit;
+
+        const saleBranch = String(req.query.saleBranch || "").trim();
+        const dealerBranchId = String(req.query.dealerBranchId || "").trim();
+
+        const freePaidMonth = String(req.query.freePaidMonth || "").trim();
+        const locationFilter = String(
+            req.query.locationFilter || ""
+        ).trim();
+        const segmentFilter = String(req.query.segment || "").trim();
+        const deliveryMonth = String(req.query.deliveryMonth || "").trim();
+
+        const callStatusFilter = String(req.query.callStatus || "").trim();
+
+        const welcomeCallStatusFilter = String(
+            req.query.welcomeCallStatus || ""
+        ).trim();
+
+        const serviceActionSearch = String(
+            req.query.serviceActionSearch || ""
+        ).trim();
+
+        const allowedWelcomeCallStatuses = [
+            "Due",
+            "Feedback",
+            "Concern",
+            "Follow-up",
+            "Satisfied",
+        ];
+
+        if (
+            welcomeCallStatusFilter &&
+            !allowedWelcomeCallStatuses.includes(welcomeCallStatusFilter)
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid Welcome Call status",
+            });
+        }
+
+        const allowedCallStatuses = ["Closed", "Complaint", "Follow-up"];
+
+        if (
+            callStatusFilter &&
+            !allowedCallStatuses.includes(callStatusFilter)
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid call status",
+            });
+        }
+
+
+        const conditions = [];
+        const searchParams = [];
+
+
+
+        const monthQueryStartedAt = Date.now();
+
+        const monthRows = await getCachedFilterQuery(
+            "freePaidMonths",
+            `
+        SELECT DISTINCT
+            DATE_FORMAT(css.latest_free_paid_bill_date, '%Y-%m') AS monthValue
+        FROM chassis_service_summary css
+        INNER JOIN chassis_master cm
+            ON cm.chassis_no = css.chassis_number
+        WHERE css.latest_free_paid_bill_date IS NOT NULL
+        ORDER BY monthValue DESC
+    `
+        );
+
+        console.log(
+            `[Chassis Master] Free/Paid months query: ${Date.now() - monthQueryStartedAt} ms`
+        );
+
+        const monthNames = [
+            "JAN",
+            "FEB",
+            "MAR",
+            "APR",
+            "MAY",
+            "JUN",
+            "JUL",
+            "AUG",
+            "SEP",
+            "OCT",
+            "NOV",
+            "DEC",
+        ];
+
+        const freePaidMonths = monthRows.map((row) => {
+            const [year, month] = row.monthValue.split("-");
+
+            return {
+                value: row.monthValue,
+                label: `${monthNames[Number(month) - 1]}-${year.slice(-2)}`,
+            };
+        });
+
+        let freePaidStart = null;
+        let freePaidEnd = null;
+
+        if (freePaidMonth) {
+            if (!/^\d{4}-\d{2}$/.test(freePaidMonth)) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid Free/Paid month",
+                });
+            }
+
+            const [year, month] = freePaidMonth.split("-").map(Number);
+
+            if (month < 1 || month > 12) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid Free/Paid month",
+                });
+            }
+
+            freePaidStart = `${freePaidMonth}-01`;
+            freePaidEnd = new Date(Date.UTC(year, month, 1))
+                .toISOString()
+                .slice(0, 10);
+        }
+
+        if (segmentFilter) {
+            conditions.push(`
+        COALESCE(
+            NULLIF(TRIM(s.segment), ''),
+            NULLIF(TRIM(segment_service.segment), '')
+        ) = ?
+    `);
+            searchParams.push(segmentFilter);
+        }
+
+        if (locationFilter) {
+            const locationTerm = `%${locationFilter}%`;
+
+            conditions.push(`
+        (
+            s.postal_code LIKE ?
+            OR pin_filter_details.places LIKE ?
+            OR pin_filter_details.districts LIKE ?
+        )
+    `);
+
+            searchParams.push(
+                locationTerm,
+                locationTerm,
+                locationTerm
+            );
+        }
+
+
+
+
+        if (search) {
+            conditions.push(`
+        (
+            cm.chassis_no LIKE ?
+            OR s.cust_name LIKE ?
+            OR s.mobile_no LIKE ?
+            OR s.sale_branch LIKE ?
+            OR s.model_group LIKE ?
+            OR EXISTS (
+                SELECT 1
+                FROM ro_master_combined sr
+                WHERE sr.chassis_number = cm.chassis_no
+                AND (
+                    sr.registration_number LIKE ?
+                    OR sr.repair_order_number LIKE ?
+                )
+            )
+        )
+    `);
+
+            const term = `%${search}%`;
+
+            searchParams.push(term, term, term, term, term, term, term);
+        }
+
+        if (saleBranch) {
+            conditions.push("s.sale_branch = ?");
+            searchParams.push(saleBranch);
+        }
+
+        if (dealerBranchId === "blank") {
+            // Records without an assigned dealer branch
+            conditions.push("css.latest_service_branch_id IS NULL");
+        } else if (dealerBranchId) {
+            if (!/^\d+$/.test(dealerBranchId)) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid Dealer Branch ID",
+                });
+            }
+
+            conditions.push("css.latest_service_branch_id = ?");
+            searchParams.push(Number(dealerBranchId));
+        }
+
+        if (freePaidMonth) {
+            conditions.push(`
+        css.latest_free_paid_bill_date >= ?
+        AND css.latest_free_paid_bill_date < ?
+    `);
+
+            searchParams.push(freePaidStart, freePaidEnd);
+        }
+
+        let deliveryStart = null;
+        let deliveryEnd = null;
+
+        if (deliveryMonth) {
+            if (!/^\d{4}-\d{2}$/.test(deliveryMonth)) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid Delivery Date month",
+                });
+            }
+
+            const [year, month] = deliveryMonth.split("-").map(Number);
+
+            if (month < 1 || month > 12) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid Delivery Date month",
+                });
+            }
+
+            deliveryStart = `${deliveryMonth}-01`;
+
+            deliveryEnd = new Date(Date.UTC(year, month, 1))
+                .toISOString()
+                .slice(0, 10);
+        }
+
+        if (deliveryMonth) {
+            conditions.push(`
+        s.delivery_date >= ?
+        AND s.delivery_date < ?
+    `);
+
+            searchParams.push(deliveryStart, deliveryEnd);
+        }
+
+        if (callStatusFilter) {
+            conditions.push(`
+        EXISTS (
+            SELECT 1
+            FROM chassis_call_cases cc_filter
+            WHERE cc_filter.chassis_number = cm.chassis_no
+              AND cc_filter.call_status = ?
+        )
+    `);
+
+            searchParams.push(callStatusFilter);
+        }
+
+        if (welcomeCallStatusFilter) {
+            conditions.push(`
+        EXISTS (
+            SELECT 1
+            FROM chassis_welcome_calls wc_filter
+            WHERE wc_filter.chassis_number = cm.chassis_no
+              AND wc_filter.call_status = ?
+        )
+    `);
+
+            searchParams.push(welcomeCallStatusFilter);
+        }
+
+        if (serviceActionSearch) {
+            conditions.push(`
+        EXISTS (
+            SELECT 1
+            FROM service_action sa_filter
+            WHERE sa_filter.chassis COLLATE utf8mb4_unicode_ci =
+                  cm.chassis_no COLLATE utf8mb4_unicode_ci
+              AND (
+                  sa_filter.complaint_code LIKE ?
+                  OR sa_filter.complaint_description LIKE ?
+              )
+        )
+    `);
+
+            const serviceActionTerm = `%${serviceActionSearch}%`;
+            searchParams.push(serviceActionTerm, serviceActionTerm);
+        }
+
+        const whereClause = conditions.length
+            ? `WHERE ${conditions.join(" AND ")}`
+            : "";
+
+
+        const countStartedAt = Date.now();
+
+        // Build only the JOINs required by active filters
+        const countJoins = [];
+
+        const needsSalesJoin = Boolean(
+            segmentFilter ||
+            locationFilter ||
+            search ||
+            saleBranch ||
+            deliveryMonth
+        );
+
+        const needsCssJoin = Boolean(
+            segmentFilter ||
+            dealerBranchId ||
+            freePaidMonth
+        );
+
+        if (needsSalesJoin) {
+            countJoins.push(`
+        LEFT JOIN sales_data_combined s
+            ON s.id = cm.sales_data_id
+    `);
+        }
+
+        if (locationFilter) {
+            countJoins.push(`
+        LEFT JOIN pincode_lookup_summary pin_filter_details
+            ON pin_filter_details.pincode = TRIM(s.postal_code)
+    `);
+        }
+
+        if (needsCssJoin) {
+            countJoins.push(`
+        LEFT JOIN chassis_service_summary css
+            ON css.chassis_number = cm.chassis_no
+    `);
+        }
+
+        if (segmentFilter) {
+            countJoins.push(`
+        LEFT JOIN ro_master_combined segment_service
+            ON segment_service.id = css.latest_service_id
+    `);
+        }
+
+        const [countResult] = await pool.query(
+            `
+        SELECT COUNT(*) AS total
+        FROM chassis_master cm
+        ${countJoins.join("\n")}
+        ${whereClause}
+    `,
+            searchParams
+        );
+
+        console.log(
+            `[Chassis Master] Count query: ${Date.now() - countStartedAt} ms`
+        );
+
+        const total = Number(countResult[0].total);
+
+
+        // 1. Total matching chassis
+
+
+
+
+
+
+        const recordsStartedAt = Date.now();
+
+        // 2. Get chassis list and latest Free/Paid service
+
+        const [records] = await pool.query(
+            `
+    SELECT
+        base.id,
+        base.chassis_no,
+        base.sales_data_id,
+       
+        base.created_at,
+        base.updated_at,
+
+        base.delivery_date,
+        base.sale_branch,
+        base.model_group,
+        base.cust_name,
+base.postal_code,
+base.mobile_no,
+
+base.segment AS sales_segment,
+
+COALESCE(
+    NULLIF(TRIM(base.segment), ''),
+    NULLIF(TRIM(last_any_service.segment), '')
+) AS segment,
+
+        last_service.id AS last_service_id,
+        last_service.bill_date AS last_service_bill_date,
+        last_service.dealer_location AS last_service_location,
+        last_service.repair_order_number AS last_service_ro,
+        last_service.ro_date AS last_service_ro_date,
+        last_service.registration_number AS last_service_registration,
+        last_service.chassis_number AS last_service_chassis,
+        last_service.service_category AS last_service_category,
+        last_service.service_type AS last_service_type,
+        last_service.ro_service_advisor AS last_service_advisor,
+        last_service.product_name AS last_service_product,
+
+
+        last_any_service.dealer_location AS last_service_location_any,
+        last_any_branch.branch_name AS last_service_branch_name_any,
+
+        pin_details.places AS pin_places,
+pin_details.districts AS pin_districts,
+
+ccs.status_name AS case_status,
+cc.call_status AS call_status,
+wc.call_status AS welcome_call_status,
+
+
+    FROM (
+        SELECT
+            cm.id,
+            cm.chassis_no,
+            cm.sales_data_id,
+            
+            cm.created_at,
+            cm.updated_at,
+
+            s.delivery_date,
+            s.sale_branch,
+            s.model_group,
+            s.cust_name,
+            s.postal_code,
+            s.mobile_no,
+            s.segment,
+
+            css.latest_service_id,
+css.latest_free_paid_id,
+latest_sort.bill_date AS latest_service_sort_date
+
+        FROM chassis_master cm
+
+       LEFT JOIN sales_data_combined s
+    ON s.id = cm.sales_data_id
+
+${locationFilter ? `
+LEFT JOIN pincode_lookup_summary pin_filter_details
+    ON pin_filter_details.pincode = TRIM(s.postal_code)
+` : ""}
+
+LEFT JOIN chassis_service_summary css
+    ON css.chassis_number = cm.chassis_no
+
+    LEFT JOIN ro_master_combined latest_sort
+    ON latest_sort.id = css.latest_service_id
+
+    ${segmentFilter ? `
+    LEFT JOIN ro_master_combined segment_service
+        ON segment_service.id = css.latest_service_id
+` : ""}
+
+        ${whereClause}
+
+        ORDER BY
+    latest_sort.bill_date DESC,
+    latest_sort.id DESC,
+    cm.id DESC
+LIMIT ? OFFSET ?
+
+) AS base
+
+
+
+LEFT JOIN chassis_call_cases cc
+    ON cc.chassis_number = base.chassis_no
+
+    LEFT JOIN chassis_welcome_calls wc
+    ON wc.chassis_number = base.chassis_no
+
+LEFT JOIN call_case_statuses ccs
+    ON ccs.id = cc.status_id
+
+
+LEFT JOIN ro_master_combined last_service
+    ON last_service.id = base.latest_free_paid_id
+
+    LEFT JOIN ro_master_combined last_any_service
+        ON last_any_service.id = base.latest_service_id
+
+    LEFT JOIN branch_master last_any_branch
+        ON last_any_branch.id = last_any_service.dealer_branch_id
+
+    LEFT JOIN pincode_lookup_summary pin_details
+    ON pin_details.pincode = TRIM(base.postal_code)
+
+    ORDER BY
+    base.latest_service_sort_date DESC,
+    base.latest_service_id DESC,
+    base.id DESC
+    `,
+            [...searchParams, limit, offset],
+        );
+
+        // Fetch Service Action details only for current page
+        const serviceActionMap = new Map();
+
+        if (records.length > 0) {
+            const chassisNumbers = records.map(row => row.chassis_no);
+            const placeholders = chassisNumbers.map(() => "?").join(",");
+
+            const serviceActionStartedAt = Date.now();
+
+            const [serviceActionRows] = await pool.query(
+                `
+        SELECT
+            chassis,
+            GROUP_CONCAT(
+                DISTINCT CONCAT_WS(
+                    ' - ',
+                    NULLIF(TRIM(complaint_code), ''),
+                    NULLIF(TRIM(complaint_description), '')
+                )
+                ORDER BY complaint_code
+                SEPARATOR '\\n'
+            ) AS service_action_details
+        FROM service_action
+        WHERE chassis IN (${placeholders})
+          AND (
+              NULLIF(TRIM(complaint_code), '') IS NOT NULL
+              OR NULLIF(TRIM(complaint_description), '') IS NOT NULL
+          )
+        GROUP BY chassis
+        `,
+                chassisNumbers
+            );
+
+            serviceActionRows.forEach(row => {
+                serviceActionMap.set(
+                    row.chassis,
+                    row.service_action_details
+                );
+            });
+
+            console.log(
+                `[Chassis Master] Service Action query: ${Date.now() - serviceActionStartedAt} ms`
+            );
+        }
+
+        console.log(
+            `[Chassis Master] Records query: ${Date.now() - recordsStartedAt} ms`,
+        );
+
+        // 3. Format response
+        const formattedRecords = records.map((row) => {
+            let lastFreePaidService = null;
+
+            if (row.last_service_id) {
+                lastFreePaidService = {
+                    sourceServiceId: row.last_service_id,
+                    billDate: row.last_service_bill_date,
+                    dealerLocation: row.last_service_location,
+                    repairOrderNumber: row.last_service_ro,
+                    roDate: row.last_service_ro_date,
+                    registrationNumber: row.last_service_registration,
+                    chassisNumber: row.last_service_chassis,
+                    serviceCategory: row.last_service_category,
+                    serviceType: row.last_service_type,
+                    roServiceAdvisor: row.last_service_advisor,
+                    productName: row.last_service_product,
+                };
+            }
+
+            const salesData = row.sales_data_id
+                ? {
+                    deliveryDate: row.delivery_date,
+                    saleBranch: row.sale_branch,
+                    modelGroup: row.model_group,
+                    customerName: row.cust_name,
+                    postalCode: row.postal_code,
+                    mobileNumber: row.mobile_no,
+                    segment: row.sales_segment || null,
+                }
+                : null;
+
+            return {
+                _id: row.id,
+                chassisNumber: row.chassis_no,
+                salesData,
+                segment: row.segment || null,
+                lastFreePaidService,
+
+                serviceActionDetails:
+                    serviceActionMap.get(row.chassis_no) || null,
+
+
+                caseStatus: row.case_status || null,
+                callStatus: row.call_status || null,
+                welcomeCallStatus: row.welcome_call_status || null,
+
+                lastSyncedAt: row.updated_at,
+
+                lastServiceDealerLocation:
+                    row.last_service_branch_name_any ||
+                    row.last_service_location_any ||
+                    null,
+                place: row.pin_places || null,
+                district: row.pin_districts || null,
+            };
+        });
+
+
+
+        // Only branches that have sales-linked chassis records
+        const branchQueryStartedAt = Date.now();
+
+        const branchRows = await getCachedFilterQuery(
+            "saleBranches",
+            `
+        SELECT DISTINCT s.sale_branch
+        FROM chassis_master cm
+        INNER JOIN sales_data_combined s
+            ON s.id = cm.sales_data_id
+        WHERE s.sale_branch IS NOT NULL
+          AND TRIM(s.sale_branch) <> ''
+        ORDER BY s.sale_branch
+    `
+        );
+
+        console.log(
+            `[Chassis Master] Sale branches query: ${Date.now() - branchQueryStartedAt} ms`
+        );
+
+        const branches = branchRows.map((row) => row.sale_branch);
+
+        const dealerBranchQueryStartedAt = Date.now();
+
+        const dealerBranchRows = await getCachedFilterQuery(
+            "dealerBranches",
+            `
+        SELECT id, branch_name
+        FROM branch_master
+        WHERE is_active = 1
+          AND branch_name IS NOT NULL
+          AND TRIM(branch_name) <> ''
+        ORDER BY branch_name
+    `
+        );
+
+        console.log(
+            `[Chassis Master] Dealer branches query: ${Date.now() - dealerBranchQueryStartedAt} ms`
+        );
+        const dealerBranches = dealerBranchRows.map((row) => ({
+            id: row.id,
+            branchName: row.branch_name,
+        }));
+
+        const queryStartedAt = Date.now();
+
+        const segmentRows = await getCachedFilterQuery(
+            "segments",
+            `
+        SELECT DISTINCT resolved.segment
+        FROM (
+            SELECT
+                COALESCE(
+                    NULLIF(TRIM(s.segment), ''),
+                    NULLIF(TRIM(rs.segment), '')
+                ) AS segment
+            FROM chassis_master cm
+            LEFT JOIN sales_data_combined s
+                ON s.id = cm.sales_data_id
+            LEFT JOIN chassis_service_summary css
+                ON css.chassis_number = cm.chassis_no
+            LEFT JOIN ro_master_combined rs
+                ON rs.id = css.latest_service_id
+        ) AS resolved
+        WHERE resolved.segment IS NOT NULL
+          AND resolved.segment <> ''
+        ORDER BY resolved.segment
+    `
+        );
+
+        const segments = segmentRows.map((row) => row.segment);
+
+        console.log(
+            `[Chassis Master] segment query: ${Date.now() - queryStartedAt} ms`
+        );
+
+
+
+        const deliveryMonthQueryStartedAt = Date.now();
+
+        const deliveryMonthRows = await getCachedFilterQuery(
+            "deliveryMonths",
+            `
+        SELECT DISTINCT
+            DATE_FORMAT(s.delivery_date, '%Y-%m') AS monthValue
+        FROM chassis_master cm
+        INNER JOIN sales_data_combined s
+            ON s.id = cm.sales_data_id
+        WHERE s.delivery_date IS NOT NULL
+        ORDER BY monthValue DESC
+    `
+        );
+
+
+        console.log(
+            `[Chassis Master] Delivery months query: ${Date.now() - deliveryMonthQueryStartedAt} ms`
+        );
+
+        // const monthNames = [
+        //     "JAN", "FEB", "MAR", "APR",
+        //     "MAY", "JUN", "JUL", "AUG",
+        //     "SEP", "OCT", "NOV", "DEC"
+        // ];
+
+        const deliveryMonths = deliveryMonthRows.map((row) => {
+            const [year, month] = row.monthValue.split("-");
+
+            return {
+                value: row.monthValue,
+                label: `${monthNames[Number(month) - 1]}-${year.slice(-2)}`,
+            };
+        });
+
+        console.log(
+            `[Chassis Master] Total API time: ${Date.now() - controllerStartedAt
+            } ms`
+        );
+
+
+        return res.status(200).json({
+            success: true,
+            records: formattedRecords,
+            branches,
+            dealerBranches,
+            freePaidMonths,
+            segments,
+            deliveryMonths,
+
+            pagination: {
+                total,
+                page,
+                limit,
+                totalPages: Math.ceil(total / limit),
+            },
+        });
+    } catch (error) {
+        console.error("MySQL Chassis Master Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to fetch Chassis Master records",
+        });
+    }
+};

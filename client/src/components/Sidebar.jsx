@@ -1,8 +1,8 @@
+
 import { useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 
 import {
-  FiHome,
   FiTrendingUp,
   FiSettings,
   FiActivity,
@@ -28,8 +28,11 @@ import "./Sidebar.css";
 function Sidebar({ user, collapsed, mobileOpen, onClose, onToggle }) {
   const location = useLocation();
 
+  const isAdmin = user?.role === "admin";
+  const isManager = user?.role === "manager";
+
   const [importsOpen, setImportsOpen] = useState(
-    location.pathname.includes("-import"),
+    location.pathname.includes("-import")
   );
 
   const [managementOpen, setManagementOpen] = useState(
@@ -38,7 +41,7 @@ function Sidebar({ user, collapsed, mobileOpen, onClose, onToggle }) {
       "/model-management",
       "/users",
       "/branches",
-    ].includes(location.pathname),
+    ].includes(location.pathname)
   );
 
   const menuItems = [
@@ -60,35 +63,35 @@ function Sidebar({ user, collapsed, mobileOpen, onClose, onToggle }) {
       icon: <FiSettings />,
       roles: ["admin", "user"],
     },
-    {
-      title: "DMS Retail",
-      path: "/dms-retail",
-      icon: <FiShoppingBag />,
-      roles: ["admin", "user"],
-    },
+  // {
+  //     title: "DMS Retail",
+  //     path: "/dms-retail",
+  //     icon: <FiShoppingBag />,
+  //     roles: ["admin", "user"],
+  //   },  
     {
       title: "Chassis Master",
       path: "/chassis-master",
       icon: <FiLayers />,
-      roles: ["admin", "user"],
+      roles: ["admin", "user", "manager"],
     },
     {
       title: "Follow-up Dashboard",
       path: "/followups",
       icon: <FiPhoneCall />,
-      roles: ["admin", "user"],
+      roles: ["admin", "user", "manager"],
     },
     {
       title: "Branch Status",
       path: "/telecaller-dashboard",
       icon: <FiBarChart2 />,
-      roles: ["admin", "user"],
+      roles: ["admin", "user", "manager"],
     },
     {
       title: "Telecaller Performance",
       path: "/telecaller-calls",
       icon: <FiUsers />,
-      roles: ["admin", "user"],
+      roles: ["admin", "user", "manager"],
     },
   ];
 
@@ -141,15 +144,15 @@ function Sidebar({ user, collapsed, mobileOpen, onClose, onToggle }) {
   ];
 
   const visibleItems = menuItems.filter((item) =>
-    item.roles.includes(user?.role),
+    item.roles.includes(user?.role)
   );
 
   const visibleImports = importItems.filter((item) =>
-    item.roles.includes(user?.role),
+    item.roles.includes(user?.role)
   );
 
   const visibleManagement = managementItems.filter((item) =>
-    item.roles.includes(user?.role),
+    item.roles.includes(user?.role)
   );
 
   const sidebarClasses = [
@@ -175,7 +178,13 @@ function Sidebar({ user, collapsed, mobileOpen, onClose, onToggle }) {
     </NavLink>
   );
 
-  const renderGroup = ({ title, icon, items, isOpen, onToggle: toggle }) => {
+  const renderGroup = ({
+    title,
+    icon,
+    items,
+    isOpen,
+    onToggle: toggle,
+  }) => {
     if (!items.length) return null;
 
     return (
@@ -192,13 +201,13 @@ function Sidebar({ user, collapsed, mobileOpen, onClose, onToggle }) {
               onToggle();
               return;
             }
+
             toggle(!isOpen);
           }}
           title={collapsed ? title : ""}
           aria-expanded={isOpen}
         >
           <span className="rd-kit-sidebar-icon">{icon}</span>
-
           <span className="rd-kit-sidebar-link-text">{title}</span>
 
           {!collapsed && (
@@ -209,7 +218,9 @@ function Sidebar({ user, collapsed, mobileOpen, onClose, onToggle }) {
         </button>
 
         {!collapsed && isOpen && (
-          <div className="rd-kit-sidebar-submenu">{items.map(renderLink)}</div>
+          <div className="rd-kit-sidebar-submenu">
+            {items.map(renderLink)}
+          </div>
         )}
       </div>
     );
@@ -217,7 +228,6 @@ function Sidebar({ user, collapsed, mobileOpen, onClose, onToggle }) {
 
   return (
     <aside className={sidebarClasses}>
-      {/* BRAND */}
       <div className="rd-kit-sidebar-brand">
         <div className="rd-kit-brand-icon">
           <FiDatabase />
@@ -248,7 +258,6 @@ function Sidebar({ user, collapsed, mobileOpen, onClose, onToggle }) {
         </button>
       </div>
 
-      {/* MENU */}
       <div className="rd-kit-sidebar-menu">
         <div className="rd-kit-sidebar-label">NAVIGATION</div>
 
@@ -273,7 +282,6 @@ function Sidebar({ user, collapsed, mobileOpen, onClose, onToggle }) {
         </nav>
       </div>
 
-      {/* USER */}
       <div className="rd-kit-sidebar-bottom">
         <div className="rd-kit-sidebar-user">
           <div className="rd-kit-user-avatar">
@@ -282,11 +290,16 @@ function Sidebar({ user, collapsed, mobileOpen, onClose, onToggle }) {
 
           <div className="rd-kit-user-info">
             <strong>{user?.name || "User"}</strong>
-            <span>{user?.role?.toUpperCase()}</span>
+            <span>
+              {user?.role?.toUpperCase()}
+              {isManager ? " · VIEW ONLY" : ""}
+            </span>
           </div>
         </div>
 
-        <div className="rd-kit-sidebar-version">RETENTION DATA SYSTEM</div>
+        <div className="rd-kit-sidebar-version">
+          RETENTION DATA SYSTEM
+        </div>
       </div>
     </aside>
   );

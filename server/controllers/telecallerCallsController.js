@@ -17,13 +17,36 @@ const isValidDate = (value) => {
     );
 };
 
+// Get active branches assigned to a manager
+const getManagerBranchIds = async (managerId) => {
+    const [rows] = await pool.query(
+        `
+        SELECT DISTINCT uba.branch_id
+        FROM user_branch_access uba
+        INNER JOIN branch_master b
+            ON b.id = uba.branch_id
+        WHERE uba.user_id = ?
+          AND b.is_active = 1
+        `,
+        [managerId]
+    );
+
+    return rows.map((row) => Number(row.branch_id));
+};
+
+
 const getTelecallerCallsSummary = async (req, res) => {
     try {
-        // Logged-in user details from authentication middleware
-        const loggedInUserId = Number(req.user?.id ?? req.user?.userId);
+        const loggedInUserId = Number(
+            req.user?.id ?? req.user?.userId
+        );
+
         const role = String(req.user?.role || "").toLowerCase();
 
-        if (!loggedInUserId || !Number.isInteger(loggedInUserId)) {
+        if (
+            !Number.isInteger(loggedInUserId) ||
+            loggedInUserId <= 0
+        ) {
             return res.status(401).json({
                 success: false,
                 message: "Authentication required",
@@ -31,44 +54,9 @@ const getTelecallerCallsSummary = async (req, res) => {
         }
 
         const isAdmin = role === "admin";
+        const isManager = role === "manager";
 
-        // Only admins can apply branch filters
-        const branchIds = isAdmin && req.query.branchIds
-            ? [...new Set(
-                String(req.query.branchIds)
-                    .split(",")
-                    .map((id) => Number(id.trim()))
-            )]
-            : [];
-
-        if (
-            branchIds.some(
-                (id) => !Number.isInteger(id) || id <= 0
-            )
-        ) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid branch ID",
-            });
-        }
-
-        // Build access conditions
-        const conditions = ["u.role = 'user'"];
-        const queryParams = [];
-
-        if (!isAdmin) {
-            // Normal users can see only their own counts
-            conditions.push("u.id = ?");
-            queryParams.push(loggedInUserId);
-        }
-
-        if (branchIds.length) {
-            conditions.push(
-                `u.branch_id IN (${branchIds.map(() => "?").join(",")})`
-            );
-            queryParams.push(...branchIds);
-        }
-
+        // Validate date range
         const fromDate = req.query.fromDate;
         const toDate = req.query.toDate;
 
@@ -93,104 +81,297 @@ const getTelecallerCallsSummary = async (req, res) => {
             });
         }
 
+        // Determine accessible branches
+        let branchIds = [];
 
+        if (isAdmin && req.query.branchIds) {
+            branchIds = [
+                ...new Set(
+                    String(req.query.branchIds)
+                        .split(",")
+                        .map((id) => Number(id.trim()))
+                ),
+            ];
 
+            if (
+                branchIds.some(
+                    (id) => !Number.isInteger(id) || id <= 0
+                )
+            ) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid branch ID",
+                });
+            }
+
+            // Ensure selected branches are active and valid.
+            if (branchIds.length) {
+                const placeholders = branchIds.map(() => "?").join(",");
+
+                const [validBranches] = await pool.query(
+                    `
+                    SELECT id
+                    FROM branch_master
+                    WHERE is_active = 1
+                      AND id IN (${placeholders})
+                    `,
+                    branchIds
+                );
+
+                if (validBranches.length !== branchIds.length) {
+                    return res.status(400).json({
+                        success: false,
+                        message: "One or more selected branches are invalid",
+                    });
+                }
+            }
+        } else if (isManager) {
+            // Managers can access only their assigned branches.
+            // Ignore any branchIds supplied by the frontend.
+            branchIds = await getManagerBranchIds(loggedInUserId);
+        }
+
+        let selectedUserId = null;
+        let userOptions = [];
+
+        if (isManager) {
+            if (req.query.userId) {
+                selectedUserId = Number(req.query.userId);
+
+                if (
+                    !Number.isInteger(selectedUserId) ||
+                    selectedUserId <= 0
+                ) {
+                    return res.status(400).json({
+                        success: false,
+                        message: "Invalid telecaller ID",
+                    });
+                }
+            }
+
+            if (branchIds.length) {
+                const placeholders = branchIds.map(() => "?").join(",");
+
+                const [users] = await pool.query(
+                    `
+            SELECT
+                u.id,
+                u.full_name,
+                u.username,
+                u.branch_id,
+                b.branch_name,
+                b.branch_short
+            FROM users u
+            INNER JOIN branch_master b
+                ON b.id = u.branch_id
+            WHERE u.role = 'user'
+              AND u.is_active = 1
+              AND u.branch_id IN (${placeholders})
+            ORDER BY u.full_name ASC
+            `,
+                    branchIds
+                );
+
+                userOptions = users.map((user) => ({
+                    id: Number(user.id),
+                    fullName: user.full_name || user.username,
+                    username: user.username,
+                    branchId: Number(user.branch_id),
+                    branchName: user.branch_name,
+                    branchShort: user.branch_short,
+                }));
+
+                if (
+                    selectedUserId !== null &&
+                    !userOptions.some((user) => user.id === selectedUserId)
+                ) {
+                    return res.status(403).json({
+                        success: false,
+                        message: "You cannot access this telecaller",
+                    });
+                }
+            } else if (selectedUserId !== null) {
+                return res.status(403).json({
+                    success: false,
+                    message: "You have no assigned branches",
+                });
+            }
+        }
+
+        // Build access conditions
+        const conditions = ["u.role = 'user'"];
+        const queryParams = [];
+
+        if (!isAdmin && !isManager) {
+            // Normal user: only their own performance.
+            conditions.push("u.id = ?");
+            queryParams.push(loggedInUserId);
+        }
+
+        if (isManager) {
+            // Manager: only active telecallers.
+            conditions.push("u.is_active = 1");
+
+            if (branchIds.length) {
+                const placeholders = branchIds.map(() => "?").join(",");
+
+                conditions.push(
+                    `u.branch_id IN (${placeholders})`
+                );
+
+                queryParams.push(...branchIds);
+            } else {
+                // No assigned branches: return no telecallers.
+                conditions.push("1 = 0");
+            }
+
+            // ADD THIS
+            if (selectedUserId !== null) {
+                conditions.push("u.id = ?");
+                queryParams.push(selectedUserId);
+            }
+        }
+
+        if (isAdmin && branchIds.length) {
+            const placeholders = branchIds.map(() => "?").join(",");
+
+            conditions.push(
+                `u.branch_id IN (${placeholders})`
+            );
+
+            queryParams.push(...branchIds);
+        }
 
         const sql = `
-    SELECT
-        u.id AS user_id,
-        u.full_name AS telecaller,
-        u.username,
+            SELECT
+                u.id AS user_id,
+                u.full_name AS telecaller,
+                u.username,
 
-        u.branch_id,
-        b.branch_name,
-        b.branch_short,
+                u.branch_id,
+                b.branch_name,
+                b.branch_short,
 
-        COUNT(h.id) AS total_calls,
+                COUNT(h.id) AS total_calls,
 
-        /* First-ever qualifying call for this telecaller/chassis */
-        COALESCE(
-            SUM(
-                CASE
-                    WHEN h.updated_at >= ?
-                     AND h.updated_at < DATE_ADD(?, INTERVAL 1 DAY)
+                /* First-ever qualifying call for this telecaller/case */
+                COALESCE(
+                    SUM(
+                        CASE
+                            WHEN h.updated_at >= ?
+                             AND h.updated_at < DATE_ADD(?, INTERVAL 1 DAY)
 
-                     AND NOT EXISTS (
-                         SELECT 1
-                         FROM chassis_call_history old_h
-                         WHERE old_h.case_id = h.case_id
-                           AND CAST(old_h.updated_by AS UNSIGNED) = u.id
-                           AND (
-                               old_h.updated_at < h.updated_at
-                               OR (
-                                   old_h.updated_at = h.updated_at
-                                   AND old_h.id < h.id
-                               )
-                           )
-                           AND old_h.new_contact_date IS NOT NULL
-                           AND (
-                               JSON_CONTAINS(old_h.changed_fields, '"status"')
-                               OR JSON_CONTAINS(old_h.changed_fields, '"substatus"')
-                               OR JSON_CONTAINS(old_h.changed_fields, '"callStatus"')
-                               OR JSON_CONTAINS(old_h.changed_fields, '"contactDate"')
-                           )
-                           AND COALESCE(old_h.new_status, '') <> 'Call Not Connected'
-                     )
+                             AND NOT EXISTS (
+                                 SELECT 1
+                                 FROM chassis_call_history old_h
+                                 WHERE old_h.case_id = h.case_id
+                                   AND CAST(old_h.updated_by AS UNSIGNED) = u.id
 
-                    THEN 1
-                    ELSE 0
-                END
-            ),
-            0
-        ) AS selected_fresh_calls,
+                                   AND (
+                                       old_h.updated_at < h.updated_at
+                                       OR (
+                                           old_h.updated_at = h.updated_at
+                                           AND old_h.id < h.id
+                                       )
+                                   )
 
-        /* All qualifying activities during selected period */
-        COALESCE(
-            SUM(
-                CASE
-                    WHEN h.updated_at >= ?
-                     AND h.updated_at < DATE_ADD(?, INTERVAL 1 DAY)
-                    THEN 1
-                    ELSE 0
-                END
-            ),
-            0
-        ) AS selected_total_calls
+                                   AND old_h.new_contact_date IS NOT NULL
 
-    FROM users u
+                                   AND (
+                                       JSON_CONTAINS(
+                                           old_h.changed_fields,
+                                           '"status"'
+                                       )
+                                       OR JSON_CONTAINS(
+                                           old_h.changed_fields,
+                                           '"substatus"'
+                                       )
+                                       OR JSON_CONTAINS(
+                                           old_h.changed_fields,
+                                           '"callStatus"'
+                                       )
+                                       OR JSON_CONTAINS(
+                                           old_h.changed_fields,
+                                           '"contactDate"'
+                                       )
+                                   )
 
-    LEFT JOIN branch_master b
-        ON b.id = u.branch_id
+                                   AND COALESCE(
+                                       old_h.new_status,
+                                       ''
+                                   ) <> 'Call Not Connected'
+                             )
 
-    LEFT JOIN chassis_call_history h
-        ON u.id = CAST(h.updated_by AS UNSIGNED)
+                            THEN 1
+                            ELSE 0
+                        END
+                    ),
+                    0
+                ) AS selected_fresh_calls,
 
-        AND h.new_contact_date IS NOT NULL
+                /* All qualifying activities during selected period */
+                COALESCE(
+                    SUM(
+                        CASE
+                            WHEN h.updated_at >= ?
+                             AND h.updated_at < DATE_ADD(?, INTERVAL 1 DAY)
+                            THEN 1
+                            ELSE 0
+                        END
+                    ),
+                    0
+                ) AS selected_total_calls
 
-        AND (
-            JSON_CONTAINS(h.changed_fields, '"status"')
-            OR JSON_CONTAINS(h.changed_fields, '"substatus"')
-            OR JSON_CONTAINS(h.changed_fields, '"callStatus"')
-            OR JSON_CONTAINS(h.changed_fields, '"contactDate"')
-        )
+            FROM users u
 
-        AND COALESCE(h.new_status, '') <> 'Call Not Connected'
+            LEFT JOIN branch_master b
+                ON b.id = u.branch_id
 
-    WHERE ${conditions.join(" AND ")}
+            LEFT JOIN chassis_call_history h
+                ON u.id = CAST(h.updated_by AS UNSIGNED)
 
-    GROUP BY
-        u.id,
-        u.full_name,
-        u.username,
-        u.branch_id,
-        b.branch_name,
-        b.branch_short
+                AND h.new_contact_date IS NOT NULL
 
-    ORDER BY
-        total_calls DESC,
-        u.full_name ASC
-`;
+                AND (
+                    JSON_CONTAINS(
+                        h.changed_fields,
+                        '"status"'
+                    )
+                    OR JSON_CONTAINS(
+                        h.changed_fields,
+                        '"substatus"'
+                    )
+                    OR JSON_CONTAINS(
+                        h.changed_fields,
+                        '"callStatus"'
+                    )
+                    OR JSON_CONTAINS(
+                        h.changed_fields,
+                        '"contactDate"'
+                    )
+                )
 
+                AND COALESCE(
+                    h.new_status,
+                    ''
+                ) <> 'Call Not Connected'
+
+            WHERE ${conditions.join(" AND ")}
+
+            GROUP BY
+                u.id,
+                u.full_name,
+                u.username,
+                u.branch_id,
+                b.branch_name,
+                b.branch_short
+
+            ORDER BY
+                total_calls DESC,
+                u.full_name ASC
+        `;
+
+        // Date placeholders occur in SELECT before WHERE placeholders.
         const sqlParams = [
             fromDate,
             toDate,
@@ -199,7 +380,6 @@ const getTelecallerCallsSummary = async (req, res) => {
             ...queryParams,
         ];
 
-
         const [rows] = await pool.query(sql, sqlParams);
 
         const telecallers = rows.map((row) => ({
@@ -207,16 +387,24 @@ const getTelecallerCallsSummary = async (req, res) => {
             telecaller: row.telecaller || row.username,
             username: row.username,
 
-            branchId: row.branch_id ? Number(row.branch_id) : null,
+            branchId: row.branch_id
+                ? Number(row.branch_id)
+                : null,
+
             branchName: row.branch_name || "-",
             branchShort: row.branch_short || "-",
 
-            selectedFreshCalls: Number(row.selected_fresh_calls) || 0,
-            selectedTotalCalls: Number(row.selected_total_calls) || 0,
-            totalCalls: Number(row.total_calls) || 0,
+            selectedFreshCalls:
+                Number(row.selected_fresh_calls) || 0,
+
+            selectedTotalCalls:
+                Number(row.selected_total_calls) || 0,
+
+            totalCalls:
+                Number(row.total_calls) || 0,
         }));
 
-        // Grand totals (for normal users, these are their own totals)
+        // Calculate grand totals
         const totals = telecallers.reduce(
             (acc, user) => {
                 acc.selectedFreshCalls += user.selectedFreshCalls;
@@ -231,11 +419,13 @@ const getTelecallerCallsSummary = async (req, res) => {
                 totalCalls: 0,
             }
         );
-        // Only admins need the branch dropdown data
+
+        // Only admins receive branch dropdown data.
         let branches = [];
 
         if (isAdmin) {
-            const [branchRows] = await pool.query(`
+            const [branchRows] = await pool.query(
+                `
                 SELECT
                     id,
                     branch_name,
@@ -243,7 +433,8 @@ const getTelecallerCallsSummary = async (req, res) => {
                 FROM branch_master
                 WHERE is_active = 1
                 ORDER BY branch_name ASC
-            `);
+                `
+            );
 
             branches = branchRows.map((branch) => ({
                 id: Number(branch.id),
@@ -255,12 +446,14 @@ const getTelecallerCallsSummary = async (req, res) => {
         return res.json({
             success: true,
             branches,
+            users: userOptions,
             telecallers,
             totals,
             filters: {
                 fromDate,
                 toDate,
                 branchIds,
+                selectedUserId,
             },
         });
 

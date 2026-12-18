@@ -1,3 +1,4 @@
+
 import { Link, useOutletContext } from "react-router-dom";
 import {
   FiDatabase,
@@ -20,7 +21,7 @@ function Dashboard() {
       description: "Sales source records",
       icon: <FiBarChart2 />,
       path: "/sales-data",
-      roles: ["admin", "user"],
+      roles: ["admin", "manager", "user"],
       code: "01",
     },
     {
@@ -28,7 +29,7 @@ function Dashboard() {
       description: "Service source records",
       icon: <FiTool />,
       path: "/service-data",
-      roles: ["admin", "user"],
+      roles: ["admin", "manager", "user"],
       code: "02",
     },
     {
@@ -36,7 +37,7 @@ function Dashboard() {
       description: "Combined chassis and service records",
       icon: <FiLayers />,
       path: "/chassis-master",
-      roles: ["admin", "user"],
+      roles: ["admin", "manager", "user"],
       code: "03",
     },
     {
@@ -55,20 +56,20 @@ function Dashboard() {
       roles: ["admin"],
       code: "05",
     },
-    {
-      title: "DMS Retail",
-      description: "Retail customer and vehicle records",
-      icon: <FiDatabase />,
-      path: "/dms-retail",
-      roles: ["admin", "user"],
-      code: "06",
-    },
+    // {
+    //   title: "DMS Retail",
+    //   description: "Retail customer and vehicle records",
+    //   icon: <FiDatabase />,
+    //   path: "/dms-retail",
+    //   roles: ["admin", "manager", "user"],
+    //   code: "06",
+    // },
     {
       title: "Service Action",
       description: "Pending service action records",
       icon: <FiTool />,
       path: "/service-action",
-      roles: ["admin", "user"],
+      roles: ["admin", "manager", "user"],
       code: "07",
     },
   ];
@@ -82,14 +83,20 @@ function Dashboard() {
       {/* Welcome Header */}
       <section className="rd-kitkat-dashboard-welcome">
         <div className="rd-kitkat-dashboard-welcome-main">
-          <span className="rd-kitkat-dashboard-kicker">RETENTION DATA</span>
+          <span className="rd-kitkat-dashboard-kicker">
+            RETENTION DATA
+          </span>
 
           <h2>{user?.name || "Dashboard"}</h2>
 
           <div className="rd-kitkat-dashboard-user-meta">
             <span>{user?.role?.toUpperCase()} ACCESS</span>
             <span className="rd-kitkat-dashboard-meta-dot" />
-            <span>{user?.branch?.branchName || "ALL BRANCHES"}</span>
+            <span>
+              {user?.role === "manager"
+                ? "MULTIPLE BRANCHES"
+                : user?.branch?.branchName || "ALL BRANCHES"}
+            </span>
           </div>
         </div>
 

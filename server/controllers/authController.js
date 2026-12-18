@@ -3,7 +3,29 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 
-// ADMIN AND USER LOGIN
+const formatUserResponse = (user) => ({
+  id: user.id,
+  _id: user.id,
+  name: user.name,
+  fullName: user.fullName,
+  email: user.email,
+  phone: user.phone,
+  role: user.role,
+
+  // Keep existing property for compatibility
+  branch: user.branchId,
+
+  // New multi-branch properties
+  branchId: user.branchId,
+  branches: user.branches || [],
+  branchIds: user.branchIds || [],
+  hasAllBranches: user.hasAllBranches || false,
+
+  status: user.status,
+  isActive: user.isActive,
+});
+
+// LOGIN
 const login = async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -46,14 +68,7 @@ const login = async (req, res) => {
       success: true,
       message: "Login successful.",
       token,
-      user: {
-        id: user.id,
-        _id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        branch: user.branchId,
-      },
+      user: formatUserResponse(user),
     });
 
   } catch (error) {
@@ -71,14 +86,7 @@ const getMe = async (req, res) => {
   try {
     return res.status(200).json({
       success: true,
-      user: {
-        id: req.user.id,
-        _id: req.user.id,
-        name: req.user.name,
-        email: req.user.email,
-        role: req.user.role,
-        branch: req.user.branchId,
-      },
+      user: formatUserResponse(req.user),
     });
 
   } catch (error) {

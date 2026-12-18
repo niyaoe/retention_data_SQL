@@ -50,6 +50,7 @@ const getTelecallerDashboard = async (req, res) => {
         // AUTHENTICATED USER
         // ------------------------------------------
 
+
         const loggedInUserId = Number(
             req.user?.id ?? req.user?.userId
         );
@@ -61,7 +62,6 @@ const getTelecallerDashboard = async (req, res) => {
             });
         }
 
-        // Get actual role and branch from database
         const [userRows] = await pool.query(
             `SELECT id, role, branch_id
              FROM users
@@ -78,7 +78,9 @@ const getTelecallerDashboard = async (req, res) => {
         }
 
         const loggedInUser = userRows[0];
+
         const isAdmin = loggedInUser.role === "admin";
+        const isManager = loggedInUser.role === "manager";
 
         // ------------------------------------------
         // BRANCH ACCESS
@@ -87,10 +89,36 @@ const getTelecallerDashboard = async (req, res) => {
         let branchIds = [];
 
         if (isAdmin) {
-            // Admin can select any branch
+            // Admin can select any branch.
             branchIds = parseIdList(req.query.branchIds);
+
+        } else if (isManager) {
+            // Manager can access only assigned branches.
+            const [assignedBranches] = await pool.query(
+                `SELECT uba.branch_id
+                 FROM user_branch_access uba
+                 INNER JOIN branch_master b
+                    ON b.id = uba.branch_id
+                 WHERE uba.user_id = ?
+                   AND b.is_active = 1`,
+                [loggedInUserId]
+            );
+
+            branchIds = assignedBranches.map(
+                row => Number(row.branch_id)
+            );
+
+            if (!branchIds.length) {
+                return res.status(403).json({
+                    success: false,
+                    message: "No active branches assigned to your account",
+                });
+            }
+
+            // Ignore branchIds supplied by the manager.
+
         } else {
-            // Normal user can access only their assigned branch
+            // Normal user can access only their own branch.
             const assignedBranchId = Number(loggedInUser.branch_id);
 
             if (!assignedBranchId) {
@@ -100,7 +128,6 @@ const getTelecallerDashboard = async (req, res) => {
                 });
             }
 
-            // Ignore any branchIds supplied by a normal user
             branchIds = [assignedBranchId];
         }
 
@@ -307,8 +334,8 @@ const getTelecallerDashboard = async (req, res) => {
         const branchesParams = [];
 
         if (!isAdmin) {
-            branchesSQL += " AND id = ?";
-            branchesParams.push(branchIds[0]);
+            branchesSQL += ` AND id IN (${branchIds.map(() => "?").join(",")})`;
+            branchesParams.push(...branchIds);
         }
 
         branchesSQL += " ORDER BY branch_name ASC";

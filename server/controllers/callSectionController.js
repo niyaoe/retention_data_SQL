@@ -1,6 +1,103 @@
 
 const { pool } = require("../config/db");
 
+// Get active branches assigned to a manager
+const getManagerBranchIds = async (managerId) => {
+    const [rows] = await pool.query(
+        `
+        SELECT uba.branch_id
+        FROM user_branch_access uba
+        INNER JOIN branch_master b
+            ON b.id = uba.branch_id
+        WHERE uba.user_id = ?
+          AND b.is_active = 1
+        `,
+        [managerId]
+    );
+
+    return rows.map(row => Number(row.branch_id));
+};
+
+// GET ACTIVE TELECALLERS FROM MANAGER'S ASSIGNED BRANCHES
+const getManagerTelecallers = async (req, res) => {
+    try {
+        const branchIds = await getManagerBranchIds(req.user.id);
+
+        if (!branchIds.length) {
+            return res.json({
+                success: true,
+                users: [],
+            });
+        }
+
+        const placeholders = branchIds.map(() => "?").join(",");
+
+        const [users] = await pool.query(
+            `
+            SELECT
+                u.id,
+                u.id AS _id,
+                u.full_name,
+                u.full_name AS name,
+                u.username,
+                u.branch_id,
+                b.branch_name AS branchName,
+                b.branch_short AS branchShort,
+                u.is_active
+            FROM users u
+            INNER JOIN branch_master b
+                ON b.id = u.branch_id
+            WHERE u.role = 'user'
+              AND u.is_active = 1
+              AND u.branch_id IN (${placeholders})
+            ORDER BY u.full_name ASC
+            `,
+            branchIds
+        );
+
+        res.json({
+            success: true,
+            users,
+        });
+
+    } catch (error) {
+        console.error("Get manager telecallers error:", error);
+
+        res.status(500).json({
+            success: false,
+            message: "Unable to load telecallers",
+        });
+    }
+};
+
+// Check whether a manager can view a chassis record.
+// A record is visible when at least one telecaller from
+// the manager's assigned branches has handled that case.
+const canManagerAccessCase = async (managerId, chassisNumber) => {
+    const branchIds = await getManagerBranchIds(managerId);
+
+    if (!branchIds.length) return false;
+
+    const placeholders = branchIds.map(() => "?").join(",");
+
+    const [rows] = await pool.query(
+        `
+        SELECT 1
+        FROM chassis_call_cases c
+        INNER JOIN chassis_call_case_users cu
+            ON cu.case_id = c.id
+        INNER JOIN users handled_user
+            ON handled_user.id = cu.user_id
+        WHERE c.chassis_number = ?
+          AND handled_user.branch_id IN (${placeholders})
+        LIMIT 1
+        `,
+        [chassisNumber, ...branchIds]
+    );
+
+    return rows.length > 0;
+};
+
 // Automatically create Welcome Call records and mark eligible chassis as Due.
 const syncWelcomeCallDueStatuses = async () => {
     // Create the shared parent case for eligible chassis.
@@ -439,6 +536,20 @@ const updateCaseSubstatus = async (req, res) => {
 const getCallCase = async (req, res) => {
     try {
         const { chassisNumber } = req.params;
+
+        if (req.user.role === "manager") {
+            const allowed = await canManagerAccessCase(
+                req.user.id,
+                String(chassisNumber).trim().toUpperCase()
+            );
+
+            if (!allowed) {
+                return res.status(403).json({
+                    success: false,
+                    message: "You do not have access to this record",
+                });
+            }
+        }
 
         const [rows] = await pool.query(
             `SELECT
@@ -1010,6 +1121,20 @@ const getCallCaseHistory = async (req, res) => {
     try {
         const { chassisNumber } = req.params;
 
+        if (req.user.role === "manager") {
+            const allowed = await canManagerAccessCase(
+                req.user.id,
+                String(chassisNumber).trim().toUpperCase()
+            );
+
+            if (!allowed) {
+                return res.status(403).json({
+                    success: false,
+                    message: "You do not have access to this record",
+                });
+            }
+        }
+
         const page = Math.max(1, parseInt(req.query.page, 10) || 1);
         const limit = Math.min(
             100,
@@ -1160,7 +1285,87 @@ const getFollowupSummary = async (req, res) => {
         }
 
         // Regular users see every case they have handled.
-        if (!isAdmin) {
+        const isManager = req.user.role === "manager";
+
+        if (isManager) {
+            const branchIds = await getManagerBranchIds(req.user.id);
+
+            if (!branchIds.length) {
+                return res.json({
+                    success: true,
+                    summary: {
+                        total: 0,
+                        open: 0,
+                        closed: 0,
+                        complaints: 0,
+                        followups: 0,
+                    },
+                });
+            }
+
+            const selectedUserId = req.query.updatedBy
+                ? Number(req.query.updatedBy)
+                : null;
+
+            if (
+                selectedUserId !== null &&
+                (!Number.isInteger(selectedUserId) || selectedUserId <= 0)
+            ) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid telecaller ID",
+                });
+            }
+
+            const placeholders = branchIds.map(() => "?").join(",");
+
+            // Validate selected telecaller belongs to manager's branches.
+            if (selectedUserId !== null) {
+                const [validUsers] = await pool.query(
+                    `
+            SELECT id
+            FROM users
+            WHERE id = ?
+              AND role = 'user'
+              AND is_active = 1
+              AND branch_id IN (${placeholders})
+            LIMIT 1
+            `,
+                    [selectedUserId, ...branchIds]
+                );
+
+                if (!validUsers.length) {
+                    return res.status(403).json({
+                        success: false,
+                        message: "You cannot access this telecaller",
+                    });
+                }
+            }
+
+            const selectedFilter = selectedUserId !== null
+                ? "AND cu.user_id = ?"
+                : "";
+
+            where.push(`
+        EXISTS (
+            SELECT 1
+            FROM chassis_call_case_users cu
+            INNER JOIN users handled_user
+                ON handled_user.id = cu.user_id
+            WHERE cu.case_id = chassis_call_cases.id
+              AND handled_user.role = 'user'
+              AND handled_user.branch_id IN (${placeholders})
+              ${selectedFilter}
+        )
+    `);
+
+            params.push(...branchIds);
+
+            if (selectedUserId !== null) {
+                params.push(selectedUserId);
+            }
+
+        } else if (!isAdmin) {
             where.push(`
         EXISTS (
             SELECT 1
@@ -1229,6 +1434,8 @@ const getFollowups = async (req, res) => {
         const offset = (page - 1) * limit;
 
         const isAdmin = req.user.role === "admin";
+        const isManager = req.user.role === "manager";
+
         const view = req.query.view || "open";
         const status = req.query.status;
 
@@ -1297,7 +1504,8 @@ const getFollowups = async (req, res) => {
         const followupDate = req.query.followupDate || null;
 
         if (followupDate) {
-            const isValidFollowupDate = /^\d{4}-\d{2}-\d{2}$/.test(followupDate);
+            const isValidFollowupDate =
+                /^\d{4}-\d{2}-\d{2}$/.test(followupDate);
 
             if (!isValidFollowupDate) {
                 return res.status(400).json({
@@ -1307,7 +1515,9 @@ const getFollowups = async (req, res) => {
             }
 
             const [year, month, day] = followupDate.split("-").map(Number);
-            const parsedDate = new Date(Date.UTC(year, month - 1, day));
+            const parsedDate = new Date(
+                Date.UTC(year, month - 1, day)
+            );
 
             if (
                 parsedDate.getUTCFullYear() !== year ||
@@ -1321,17 +1531,10 @@ const getFollowups = async (req, res) => {
             }
         }
 
-
-
         const where = [];
         const params = [];
 
-        // Regular users can only see their assigned records.
-        // All users can view and handle every call record.
-        // Admin can optionally filter by assigned user.
-        // Admin can optionally filter by assigned user.
-        // Admin can filter by the user who last updated the record.
-        // Admin can filter by any user who has handled the case.
+        // ADMIN: optionally filter by selected user.
         if (isAdmin && req.query.updatedBy) {
             const updatedBy = Number(req.query.updatedBy);
 
@@ -1343,63 +1546,137 @@ const getFollowups = async (req, res) => {
             }
 
             where.push(`
-        EXISTS (
-            SELECT 1
-            FROM chassis_call_case_users cu
-            WHERE cu.case_id = c.id
-              AND cu.user_id = ?
-        )
-    `);
+                EXISTS (
+                    SELECT 1
+                    FROM chassis_call_case_users cu
+                    WHERE cu.case_id = c.id
+                      AND cu.user_id = ?
+                )
+            `);
 
             params.push(updatedBy);
         }
 
-        // Regular users see every case they have handled.
-        if (!isAdmin) {
+        // MANAGER: only records handled by active telecallers
+        // belonging to the manager's assigned branches.
+        if (isManager) {
+            const branchIds = await getManagerBranchIds(req.user.id);
+
+            if (!branchIds.length) {
+                return res.json({
+                    success: true,
+                    followups: [],
+                    pagination: {
+                        page,
+                        limit,
+                        total: 0,
+                        totalPages: 0,
+                    },
+                });
+            }
+
+            const selectedUserId = req.query.updatedBy
+                ? Number(req.query.updatedBy)
+                : null;
+
+            if (
+                selectedUserId !== null &&
+                (!Number.isInteger(selectedUserId) || selectedUserId <= 0)
+            ) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid telecaller ID",
+                });
+            }
+
+            const placeholders = branchIds.map(() => "?").join(",");
+
+            // Validate selected telecaller belongs to manager's branches.
+            if (selectedUserId !== null) {
+                const [validUsers] = await pool.query(
+                    `
+                    SELECT id
+                    FROM users
+                    WHERE id = ?
+                      AND role = 'user'
+                      AND is_active = 1
+                      AND branch_id IN (${placeholders})
+                    LIMIT 1
+                    `,
+                    [selectedUserId, ...branchIds]
+                );
+
+                if (!validUsers.length) {
+                    return res.status(403).json({
+                        success: false,
+                        message: "You cannot access this telecaller",
+                    });
+                }
+            }
+
+            const selectedFilter =
+                selectedUserId !== null
+                    ? "AND cu.user_id = ?"
+                    : "";
+
             where.push(`
-        EXISTS (
-            SELECT 1
-            FROM chassis_call_case_users cu
-            WHERE cu.case_id = c.id
-              AND cu.user_id = ?
-        )
-    `);
+                EXISTS (
+                    SELECT 1
+                    FROM chassis_call_case_users cu
+                    INNER JOIN users handled_user
+                        ON handled_user.id = cu.user_id
+                    WHERE cu.case_id = c.id
+                      AND handled_user.role = 'user'
+                      AND handled_user.is_active = 1
+                      AND handled_user.branch_id IN (${placeholders})
+                      ${selectedFilter}
+                )
+            `);
+
+            params.push(...branchIds);
+
+            if (selectedUserId !== null) {
+                params.push(selectedUserId);
+            }
+
+        } else if (!isAdmin) {
+            // NORMAL USER: only records they have handled.
+            where.push(`
+                EXISTS (
+                    SELECT 1
+                    FROM chassis_call_case_users cu
+                    WHERE cu.case_id = c.id
+                      AND cu.user_id = ?
+                )
+            `);
 
             params.push(Number(req.user.id));
         }
 
-        // Regular users see only records they last updated.
-        // if (!isAdmin) {
-        //     where.push("c.updated_by = ?");
-        //     params.push(String(req.user.id));
-        // }
-
-        // Open and closed views are controlled only by call_status.
+        // Dashboard view filter.
         if (view === "open") {
-            where.push("c.call_status IN ('Complaint', 'Follow-up')");
+            where.push(
+                "c.call_status IN ('Complaint', 'Follow-up')"
+            );
         } else if (view === "closed") {
             where.push("c.call_status = 'Closed'");
         }
 
-        // Optional status filter inside the open view.
         if (status) {
             where.push("c.call_status = ?");
             params.push(status);
         }
 
-        // CASE STATUS FILTER
         if (caseStatusId !== null) {
             where.push("c.status_id = ?");
             params.push(caseStatusId);
         }
 
-        // CASE SUBSTATUS FILTER
         if (caseSubstatusId !== null) {
             where.push("c.substatus_id = ?");
             params.push(caseSubstatusId);
         }
 
-        // FOLLOW-UP DATE FILTER
         if (followupDate) {
             where.push("c.followup_date = ?");
             params.push(followupDate);
@@ -1411,63 +1688,75 @@ const getFollowups = async (req, res) => {
 
         const [followups] = await pool.query(
             `
-SELECT
-    c.id,
-    c.chassis_number,
-    c.status_id,
-    c.substatus_id,
-    s.status_name,
-    ss.substatus_name,
-    c.call_status,
-    DATE_FORMAT(c.contact_date, '%Y-%m-%d') AS contact_date,
-    DATE_FORMAT(c.followup_date, '%Y-%m-%d') AS followup_date,
-    DATE_FORMAT(c.booking_date, '%Y-%m-%d') AS booking_date,
-    c.phone_number,
-    c.customer_voice,
-    c.updated_by,
-    c.updated_by_name,
+            SELECT
+                c.id,
+                c.chassis_number,
+                c.status_id,
+                c.substatus_id,
+                s.status_name,
+                ss.substatus_name,
+                c.call_status,
 
-    -- Branch of the user who last updated this record
-    ub.branch_name AS updated_by_branch_name,
-    ub.branch_short AS updated_by_branch_short,
+                DATE_FORMAT(
+                    c.contact_date, '%Y-%m-%d'
+                ) AS contact_date,
 
-    c.updated_at
+                DATE_FORMAT(
+                    c.followup_date, '%Y-%m-%d'
+                ) AS followup_date,
 
-FROM chassis_call_cases c
+                DATE_FORMAT(
+                    c.booking_date, '%Y-%m-%d'
+                ) AS booking_date,
 
-LEFT JOIN call_case_statuses s
-    ON s.id = c.status_id
+                c.phone_number,
+                c.customer_voice,
+                c.updated_by,
+                c.updated_by_name,
 
-LEFT JOIN call_case_substatuses ss
-    ON ss.id = c.substatus_id
+                ub.branch_name AS updated_by_branch_name,
+                ub.branch_short AS updated_by_branch_short,
 
-LEFT JOIN users updated_user
-    ON updated_user.id = c.updated_by
+                c.updated_at
 
-LEFT JOIN branch_master ub
-    ON ub.id = updated_user.branch_id
+            FROM chassis_call_cases c
 
-${whereSQL}
+            LEFT JOIN call_case_statuses s
+                ON s.id = c.status_id
 
-ORDER BY
-    c.followup_date IS NULL ASC,
-    c.followup_date ASC,
-    c.id ASC
-LIMIT ? OFFSET ?
-`,
+            LEFT JOIN call_case_substatuses ss
+                ON ss.id = c.substatus_id
+
+            LEFT JOIN users updated_user
+                ON updated_user.id = c.updated_by
+
+            LEFT JOIN branch_master ub
+                ON ub.id = updated_user.branch_id
+
+            ${whereSQL}
+
+            ORDER BY
+                c.followup_date IS NULL ASC,
+                c.followup_date ASC,
+                c.id ASC
+
+            LIMIT ? OFFSET ?
+            `,
             [...params, limit, offset]
         );
 
         const [countRows] = await pool.query(
-            `SELECT COUNT(*) AS total
-             FROM chassis_call_cases c
-             ${whereSQL}`,
+            `
+            SELECT COUNT(*) AS total
+            FROM chassis_call_cases c
+            ${whereSQL}
+            `,
             params
         );
 
         const total = Number(countRows[0].total);
 
-        res.json({
+        return res.json({
             success: true,
             followups,
             pagination: {
@@ -1477,10 +1766,11 @@ LIMIT ? OFFSET ?
                 totalPages: Math.ceil(total / limit),
             },
         });
+
     } catch (error) {
         console.error("Get follow-ups error:", error);
 
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
             message: "Unable to load follow-ups",
         });
@@ -1854,9 +2144,24 @@ const updateWelcomeSubstatus = async (req, res) => {
 const getWelcomeCall = async (req, res) => {
     try {
         await syncWelcomeCallDueStatuses();
+
         const chassisNumber = String(req.params.chassisNumber || "")
             .trim()
             .toUpperCase();
+
+        if (req.user.role === "manager") {
+            const allowed = await canManagerAccessCase(
+                req.user.id,
+                chassisNumber
+            );
+
+            if (!allowed) {
+                return res.status(403).json({
+                    success: false,
+                    message: "You do not have access to this record",
+                });
+            }
+        }
 
         const [rows] = await pool.query(`
             SELECT
@@ -2318,20 +2623,18 @@ const saveWelcomeCall = async (req, res) => {
 };
 
 
-// ======================================================
-// WELCOME CALL FOLLOW-UP DASHBOARD
-// ======================================================
-
 // GET WELCOME FOLLOW-UP SUMMARY
-
 const getWelcomeFollowupSummary = async (req, res) => {
     try {
         await syncWelcomeCallDueStatuses();
+
         const isAdmin = req.user.role === "admin";
+        const isManager = req.user.role === "manager";
+
         const where = [];
         const params = [];
 
-        // Admin can see all records or filter by a selected user.
+        // ADMIN: optionally filter by selected user.
         if (isAdmin && req.query.updatedBy) {
             const updatedBy = Number(req.query.updatedBy);
 
@@ -2354,8 +2657,88 @@ const getWelcomeFollowupSummary = async (req, res) => {
             params.push(updatedBy);
         }
 
-        // Regular users see only Welcome Calls they have handled.
-        if (!isAdmin) {
+        // MANAGER: only Welcome Calls handled by active telecallers
+        // in the manager's assigned branches.
+        if (isManager) {
+            const branchIds = await getManagerBranchIds(req.user.id);
+
+            if (!branchIds.length) {
+                return res.json({
+                    success: true,
+                    summary: {
+                        total: 0,
+                        due: 0,
+                        completed: 0,
+                    },
+                });
+            }
+
+            const selectedUserId = req.query.updatedBy
+                ? Number(req.query.updatedBy)
+                : null;
+
+            if (
+                selectedUserId !== null &&
+                (!Number.isInteger(selectedUserId) || selectedUserId <= 0)
+            ) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid telecaller ID",
+                });
+            }
+
+            const placeholders = branchIds.map(() => "?").join(",");
+
+            // Validate selected telecaller belongs to manager's branches.
+            if (selectedUserId !== null) {
+                const [validUsers] = await pool.query(
+                    `
+                    SELECT id
+                    FROM users
+                    WHERE id = ?
+                      AND role = 'user'
+                      AND is_active = 1
+                      AND branch_id IN (${placeholders})
+                    LIMIT 1
+                    `,
+                    [selectedUserId, ...branchIds]
+                );
+
+                if (!validUsers.length) {
+                    return res.status(403).json({
+                        success: false,
+                        message: "You cannot access this telecaller",
+                    });
+                }
+            }
+
+            const selectedFilter =
+                selectedUserId !== null
+                    ? "AND cu.user_id = ?"
+                    : "";
+
+            where.push(`
+                EXISTS (
+                    SELECT 1
+                    FROM chassis_call_case_users cu
+                    INNER JOIN users handled_user
+                        ON handled_user.id = cu.user_id
+                    WHERE cu.case_id = w.case_id
+                      AND handled_user.role = 'user'
+                      AND handled_user.is_active = 1
+                      AND handled_user.branch_id IN (${placeholders})
+                      ${selectedFilter}
+                )
+            `);
+
+            params.push(...branchIds);
+
+            if (selectedUserId !== null) {
+                params.push(selectedUserId);
+            }
+
+        } else if (!isAdmin) {
+            // NORMAL USER: only Welcome Calls they have handled.
             where.push(`
                 EXISTS (
                     SELECT 1
@@ -2374,23 +2757,36 @@ const getWelcomeFollowupSummary = async (req, res) => {
 
         const [rows] = await pool.query(
             `
-    SELECT
-        COUNT(*) AS total,
-        COALESCE(
-            SUM(w.call_status IN ('Due', 'Feedback', 'Concern', 'Follow-up')), 0
-        ) AS due,
-        COALESCE(
-            SUM(w.call_status = 'Satisfied'), 0
-        ) AS completed
-    FROM chassis_welcome_calls w
-    ${whereSQL}
-    `,
+            SELECT
+                COUNT(*) AS total,
+
+                COALESCE(
+                    SUM(
+                        w.call_status IN (
+                            'Due',
+                            'Feedback',
+                            'Concern',
+                            'Follow-up'
+                        )
+                    ),
+                    0
+                ) AS due,
+
+                COALESCE(
+                    SUM(w.call_status = 'Satisfied'),
+                    0
+                ) AS completed
+
+            FROM chassis_welcome_calls w
+
+            ${whereSQL}
+            `,
             params
         );
 
         const summary = rows[0];
 
-        res.json({
+        return res.json({
             success: true,
             summary: {
                 total: Number(summary.total),
@@ -2398,23 +2794,22 @@ const getWelcomeFollowupSummary = async (req, res) => {
                 completed: Number(summary.completed),
             },
         });
+
     } catch (error) {
         console.error("Welcome follow-up summary error:", error);
 
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
             message: "Unable to load Welcome Call summary",
         });
     }
 };
 
-
 // GET WELCOME FOLLOW-UP RECORDS
-
-
 const getWelcomeFollowups = async (req, res) => {
     try {
         await syncWelcomeCallDueStatuses();
+
         const page = Math.max(
             1,
             parseInt(req.query.page, 10) || 1
@@ -2426,9 +2821,12 @@ const getWelcomeFollowups = async (req, res) => {
         );
 
         const offset = (page - 1) * limit;
+
         const view = req.query.view || "due";
         const status = req.query.status;
+
         const isAdmin = req.user.role === "admin";
+        const isManager = req.user.role === "manager";
 
         if (!["due", "completed", "all"].includes(view)) {
             return res.status(400).json({
@@ -2465,8 +2863,90 @@ const getWelcomeFollowups = async (req, res) => {
         const where = [];
         const params = [];
 
-        // Regular users see only records they have handled.
-        if (!isAdmin) {
+        // MANAGER: only Welcome Calls handled by active telecallers
+        // belonging to the manager's assigned branches.
+        if (isManager) {
+            const branchIds = await getManagerBranchIds(req.user.id);
+
+            if (!branchIds.length) {
+                return res.json({
+                    success: true,
+                    followups: [],
+                    pagination: {
+                        page,
+                        limit,
+                        total: 0,
+                        totalPages: 0,
+                    },
+                });
+            }
+
+            const selectedUserId = req.query.updatedBy
+                ? Number(req.query.updatedBy)
+                : null;
+
+            if (
+                selectedUserId !== null &&
+                (!Number.isInteger(selectedUserId) || selectedUserId <= 0)
+            ) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid telecaller ID",
+                });
+            }
+
+            const placeholders = branchIds.map(() => "?").join(",");
+
+            // Validate selected telecaller belongs to manager's branches.
+            if (selectedUserId !== null) {
+                const [validUsers] = await pool.query(
+                    `
+                    SELECT id
+                    FROM users
+                    WHERE id = ?
+                      AND role = 'user'
+                      AND is_active = 1
+                      AND branch_id IN (${placeholders})
+                    LIMIT 1
+                    `,
+                    [selectedUserId, ...branchIds]
+                );
+
+                if (!validUsers.length) {
+                    return res.status(403).json({
+                        success: false,
+                        message: "You cannot access this telecaller",
+                    });
+                }
+            }
+
+            const selectedFilter =
+                selectedUserId !== null
+                    ? "AND cu.user_id = ?"
+                    : "";
+
+            where.push(`
+                EXISTS (
+                    SELECT 1
+                    FROM chassis_call_case_users cu
+                    INNER JOIN users handled_user
+                        ON handled_user.id = cu.user_id
+                    WHERE cu.case_id = w.case_id
+                      AND handled_user.role = 'user'
+                      AND handled_user.is_active = 1
+                      AND handled_user.branch_id IN (${placeholders})
+                      ${selectedFilter}
+                )
+            `);
+
+            params.push(...branchIds);
+
+            if (selectedUserId !== null) {
+                params.push(selectedUserId);
+            }
+
+        } else if (!isAdmin) {
+            // NORMAL USER: only Welcome Calls they have handled.
             where.push(`
                 EXISTS (
                     SELECT 1
@@ -2479,7 +2959,7 @@ const getWelcomeFollowups = async (req, res) => {
             params.push(Number(req.user.id));
         }
 
-        // Admin can optionally filter by a particular user.
+        // ADMIN: optionally filter by selected user.
         if (isAdmin && req.query.updatedBy) {
             const updatedBy = Number(req.query.updatedBy);
 
@@ -2502,7 +2982,7 @@ const getWelcomeFollowups = async (req, res) => {
             params.push(updatedBy);
         }
 
-        // Main dashboard view.
+        // Dashboard view filter.
         if (view === "due") {
             where.push(
                 "w.call_status IN ('Due', 'Feedback', 'Concern', 'Follow-up')"
@@ -2511,7 +2991,7 @@ const getWelcomeFollowups = async (req, res) => {
             where.push("w.call_status = 'Satisfied'");
         }
 
-        // Individual status filter inside the selected view.
+        // Individual status filter.
         if (status) {
             where.push("w.call_status = ?");
             params.push(status);
@@ -2564,7 +3044,9 @@ const getWelcomeFollowups = async (req, res) => {
                 ON ss.id = w.substatus_id
 
             LEFT JOIN users updated_user
-                ON updated_user.id = CAST(w.updated_by AS UNSIGNED)
+                ON updated_user.id = CAST(
+                    w.updated_by AS UNSIGNED
+                )
 
             LEFT JOIN branch_master ub
                 ON ub.id = updated_user.branch_id
@@ -2572,21 +3054,27 @@ const getWelcomeFollowups = async (req, res) => {
             ${whereSQL}
 
             ORDER BY
-               CASE
-    WHEN w.call_status IN (
-        'Due', 'Feedback', 'Concern', 'Follow-up'
-    )
-    THEN w.followup_date IS NULL
-    ELSE 0
-END ASC,
+                CASE
+                    WHEN w.call_status IN (
+                        'Due',
+                        'Feedback',
+                        'Concern',
+                        'Follow-up'
+                    )
+                    THEN w.followup_date IS NULL
+                    ELSE 0
+                END ASC,
 
-CASE
-    WHEN w.call_status IN (
-        'Due', 'Feedback', 'Concern', 'Follow-up'
-    )
-    THEN w.followup_date
-    ELSE NULL
-END ASC,
+                CASE
+                    WHEN w.call_status IN (
+                        'Due',
+                        'Feedback',
+                        'Concern',
+                        'Follow-up'
+                    )
+                    THEN w.followup_date
+                    ELSE NULL
+                END ASC,
 
                 w.updated_at DESC,
                 w.id DESC
@@ -2607,7 +3095,7 @@ END ASC,
 
         const total = Number(countRows[0].total);
 
-        res.json({
+        return res.json({
             success: true,
             followups,
             pagination: {
@@ -2621,13 +3109,12 @@ END ASC,
     } catch (error) {
         console.error("Get Welcome follow-ups error:", error);
 
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
             message: "Unable to load Welcome Call follow-ups",
         });
     }
 };
-
 
 
 
@@ -2648,6 +3135,7 @@ module.exports = {
     // Follow-up Dashboard APIs
     getFollowupSummary,
     getFollowups,
+    getManagerTelecallers,
 
 
     getWelcomeStatuses,

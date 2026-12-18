@@ -31,6 +31,8 @@ function FollowupDashboard() {
   );
 
   const isAdmin = currentUser.role === "admin";
+  const isManager = currentUser.role === "manager";
+  const canFilterTelecallers = isAdmin || isManager;
 
   const [summary, setSummary] = useState({
     total: 0,
@@ -97,7 +99,7 @@ function FollowupDashboard() {
   const loadSummary = useCallback(async () => {
     const params = {};
 
-    if (isAdmin && updatedBy) {
+    if (canFilterTelecallers && updatedBy) {
       params.updatedBy = updatedBy;
     }
 
@@ -114,7 +116,7 @@ function FollowupDashboard() {
         followups: 0,
       },
     );
-  }, [isAdmin, updatedBy]);
+  }, [canFilterTelecallers, updatedBy]);
 
   // LOAD RECORDS
   const loadFollowups = useCallback(async () => {
@@ -132,7 +134,7 @@ function FollowupDashboard() {
       params.status = statusFilter;
     }
 
-    if (isAdmin && updatedBy) {
+    if (canFilterTelecallers && updatedBy) {
       params.updatedBy = updatedBy;
     }
 
@@ -160,30 +162,31 @@ function FollowupDashboard() {
     page,
     view,
     statusFilter,
-    isAdmin,
+    canFilterTelecallers,
     updatedBy,
     caseStatusId,
     caseSubstatusId,
     followupDateFilter,
   ]);
-
   // LOAD ACTIVE USERS FOR ADMIN
   const loadUsers = useCallback(async () => {
-    if (!isAdmin) return;
+    if (!canFilterTelecallers) return;
 
-    const response = await api.get("/users");
+    const response = isAdmin
+      ? await api.get("/users")
+      : await api.get("/call-section/followups/telecallers");
 
     setUsers(
       (response.data.users || []).filter(
-        (user) => user.status === "active" || user.is_active === 1,
+        (user) => user.is_active === 1 || user.is_active === true,
       ),
     );
-  }, [isAdmin]);
+  }, [canFilterTelecallers, isAdmin]);
 
   const loadWelcomeSummary = useCallback(async () => {
     const params = {};
 
-    if (isAdmin && updatedBy) {
+    if (canFilterTelecallers && updatedBy) {
       params.updatedBy = updatedBy;
     }
 
@@ -198,7 +201,7 @@ function FollowupDashboard() {
         completed: 0,
       },
     );
-  }, [isAdmin, updatedBy]);
+  }, [canFilterTelecallers, updatedBy]);
 
   const loadWelcomeFollowups = useCallback(async () => {
     setWelcomeLoading(true);
@@ -214,7 +217,7 @@ function FollowupDashboard() {
         params.status = welcomeStatusFilter;
       }
 
-      if (isAdmin && updatedBy) {
+      if (canFilterTelecallers && updatedBy) {
         params.updatedBy = updatedBy;
       }
 
@@ -240,7 +243,13 @@ function FollowupDashboard() {
     } finally {
       setWelcomeLoading(false);
     }
-  }, [welcomePage, welcomeView, welcomeStatusFilter, isAdmin, updatedBy]);
+  }, [
+    welcomePage,
+    welcomeView,
+    welcomeStatusFilter,
+    canFilterTelecallers,
+    updatedBy,
+  ]);
 
   const loadWelcomeDashboard = useCallback(async () => {
     setError("");
@@ -446,11 +455,14 @@ function FollowupDashboard() {
     const name = getUserName(user);
 
     const branch =
-      user.branchId?.branchShort || user.branchId?.branchName || "";
+      user.branchShort ||
+      user.branchId?.branchShort ||
+      user.branchName ||
+      user.branchId?.branchName ||
+      "";
 
     return branch ? `${name} (${branch})` : name;
   };
-
   const columnCount = 10;
 
   return (
@@ -660,17 +672,21 @@ function FollowupDashboard() {
 
               {/* RIGHT TOOLBAR */}
               <div className="rd-fd-toolbar-right">
-                {isAdmin && (
+                {canFilterTelecallers && (
                   <select
                     className="rd-fd-user-filter"
                     value={updatedBy}
                     onChange={(e) => {
                       setUpdatedBy(e.target.value);
                       setPage(1);
+                      setWelcomePage(1);
                     }}
-                    aria-label="Filter by updated user"
+                    aria-label="Filter by telecaller"
                   >
-                    <option value="">All Users</option>
+                    <option value="">
+                      {isManager ? "All My Telecallers" : "All Users"}
+                    </option>
+
                     {users.map((user) => (
                       <option key={getUserId(user)} value={getUserId(user)}>
                         {getUserDisplayName(user)}
@@ -983,17 +999,21 @@ function FollowupDashboard() {
               </div>
 
               <div className="rd-fd-toolbar-right">
-                {isAdmin && (
+                {canFilterTelecallers && (
                   <select
                     className="rd-fd-user-filter"
                     value={updatedBy}
                     onChange={(e) => {
                       setUpdatedBy(e.target.value);
+                      setPage(1);
                       setWelcomePage(1);
                     }}
-                    aria-label="Filter by updated user"
+                    aria-label="Filter by telecaller"
                   >
-                    <option value="">All Users</option>
+                    <option value="">
+                      {isManager ? "All My Telecallers" : "All Users"}
+                    </option>
+
                     {users.map((user) => (
                       <option key={getUserId(user)} value={getUserId(user)}>
                         {getUserDisplayName(user)}

@@ -1,4 +1,10 @@
-import { Navigate, Route, Routes, useOutletContext } from "react-router-dom";
+
+import {
+  Navigate,
+  Route,
+  Routes,
+  useOutletContext,
+} from "react-router-dom";
 
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
@@ -32,25 +38,6 @@ function AdminOnly({ children }) {
   return children;
 }
 
-function SectionPlaceholder({ title, description }) {
-  return (
-    <div
-      style={{
-        background: "#fff",
-        border: "1px solid #cbd7df",
-        padding: "20px",
-        borderRadius: "3px",
-      }}
-    >
-      <h2 style={{ fontSize: "17px", color: "#263746" }}>{title}</h2>
-      <p style={{ fontSize: "11px", color: "#81919c" }}>{description}</p>
-      <p style={{ fontSize: "11px", color: "#008dbb" }}>
-        Module development is coming next.
-      </p>
-    </div>
-  );
-}
-
 function App() {
   return (
     <Routes>
@@ -60,16 +47,14 @@ function App() {
         <Route element={<DashboardLayout />}>
           <Route path="/dashboard" element={<Dashboard />} />
 
+          {/* GENERAL DATA */}
           <Route path="/sales-data" element={<SalesData />} />
-
           <Route path="/service-data" element={<ServiceData />} />
-
           <Route path="/chassis-master" element={<ChassisMaster />} />
-
           <Route path="/dms-retail" element={<DmsRetail />} />
+          <Route path="/service-action" element={<ServiceAction />} />
 
-          <Route path="service-action" element={<ServiceAction />} />
-
+          {/* ADMIN ONLY */}
           <Route
             path="/sales-import"
             element={
@@ -78,6 +63,7 @@ function App() {
               </AdminOnly>
             }
           />
+
           <Route
             path="/service-import"
             element={
@@ -88,13 +74,14 @@ function App() {
           />
 
           <Route
-            path="service-action-import"
+            path="/service-action-import"
             element={
               <AdminOnly>
                 <ServiceActionExcelImport />
               </AdminOnly>
             }
           />
+
           <Route
             path="/case-status-management"
             element={
@@ -103,18 +90,6 @@ function App() {
               </AdminOnly>
             }
           />
-          <Route path="/followups" element={<FollowupDashboard />} />
-
-          <Route
-            path="/telecaller-dashboard"
-            element={<TelecallerDashboard />}
-          />
-          
-          <Route path="/telecaller-calls" element={<TelecallerCalls />} />
-
-          <Route path="/users" element={<UserManagement />} />
-
-          <Route path="/branches" element={<BranchManagement />} />
 
           <Route
             path="/model-management"
@@ -124,11 +99,49 @@ function App() {
               </AdminOnly>
             }
           />
+
+          <Route
+            path="/users"
+            element={
+              <AdminOnly>
+                <UserManagement />
+              </AdminOnly>
+            }
+          />
+
+          <Route
+            path="/branches"
+            element={
+              <AdminOnly>
+                <BranchManagement />
+              </AdminOnly>
+            }
+          />
+
+          {/* FOLLOW-UP AND TELECALLER */}
+          <Route path="/followups" element={<FollowupDashboard />} />
+
+          <Route
+            path="/telecaller-dashboard"
+            element={<TelecallerDashboard />}
+          />
+
+          <Route
+            path="/telecaller-calls"
+            element={<TelecallerCalls />}
+          />
         </Route>
       </Route>
 
-      <Route path="/" element={<Navigate to="/dashboard" replace />} />
-      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+      <Route
+        path="/"
+        element={<Navigate to="/dashboard" replace />}
+      />
+
+      <Route
+        path="*"
+        element={<Navigate to="/dashboard" replace />}
+      />
     </Routes>
   );
 }

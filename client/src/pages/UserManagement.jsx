@@ -12,6 +12,8 @@ import {
   FiShield,
   FiCheckCircle,
   FiAlertCircle,
+  FiEye,
+  FiEyeOff,
 } from "react-icons/fi";
 
 import api from "../services/api";
@@ -21,7 +23,9 @@ const emptyForm = {
   name: "",
   email: "",
   password: "",
+  role: "user",
   branchId: "",
+  branchIds: [],
 };
 
 function UserManagement() {
@@ -39,6 +43,8 @@ function UserManagement() {
   const [showModal, setShowModal] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
   const [form, setForm] = useState(emptyForm);
+
+  const [showPassword, setShowPassword] = useState(false);
 
   const loadData = async () => {
     setLoading(true);
@@ -90,6 +96,7 @@ function UserManagement() {
   const openCreateModal = () => {
     setEditingUser(null);
     setForm(emptyForm);
+    setShowPassword(false);
     setError("");
     setShowModal(true);
   };
@@ -97,17 +104,27 @@ function UserManagement() {
   const openEditModal = (user) => {
     setEditingUser(user);
 
+    const assignedBranchIds = user.branchIds?.length
+      ? user.branchIds.map(String)
+      : user.branches?.length
+        ? user.branches.map((b) => String(b.id || b._id))
+        : user.branchId
+          ? [String(user.branchId.id || user.branchId._id || user.branchId)]
+          : [];
+
     setForm({
       name: user.name || "",
       email: user.email || "",
       password: "",
-      branchId: user.branchId?._id || user.branchId || "",
+      role: user.role || "user",
+      branchId: assignedBranchIds[0] || "",
+      branchIds: assignedBranchIds,
     });
 
+    setShowPassword(false);
     setError("");
     setShowModal(true);
   };
-
   const closeModal = () => {
     if (saving) return;
 
@@ -127,31 +144,53 @@ function UserManagement() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
     setSaving(true);
     setError("");
     setSuccess("");
 
     try {
-      if (editingUser) {
-        const payload = {
-          name: form.name.trim(),
-          email: form.email.trim(),
-          branchId: form.branchId,
-          ...(form.password.trim() ? { password: form.password } : {}),
-        };
+      const payload = {
+        name: form.name.trim(),
+        email: form.email.trim(),
+        role: form.role,
+        ...(form.password.trim() ? { password: form.password } : {}),
+      };
 
+      if (form.role === "manager") {
+        if (!form.branchIds.length) {
+          setError("Please assign at least one branch.");
+          setSaving(false);
+          return;
+        }
+
+        payload.branchIds = form.branchIds;
+      } else {
+        if (!form.branchId) {
+          setError("Please select a branch.");
+          setSaving(false);
+          return;
+        }
+
+        payload.branchId = form.branchId;
+      }
+
+      if (editingUser) {
         await api.put(`/users/${editingUser._id}`, payload);
         setSuccess("User updated successfully.");
       } else {
-        const payload = {
-          name: form.name.trim(),
-          email: form.email.trim(),
-          password: form.password,
-          branchId: form.branchId,
-        };
+        if (!form.password.trim()) {
+          setError("Password is required.");
+          setSaving(false);
+          return;
+        }
 
         await api.post("/users", payload);
-        setSuccess("User created successfully.");
+        setSuccess(
+          form.role === "manager"
+            ? "Manager created successfully."
+            : "User created successfully.",
+        );
       }
 
       await loadData();
@@ -159,6 +198,7 @@ function UserManagement() {
       setShowModal(false);
       setEditingUser(null);
       setForm(emptyForm);
+      setShowPassword(false);
     } catch (err) {
       setError(err.response?.data?.message || "Unable to save user details.");
     } finally {
@@ -496,54 +536,145 @@ function UserManagement() {
                   />
                 </div>
 
+                {/* ROLE */}
+                <div className="rd-kit-users-field">
+                  <label htmlFor="rd-user-role">User Role</label>
+
+                  <select
+                    id="rd-user-role"
+                    name="role"
+                    value={form.role}
+                    onChange={(e) => {
+                      const role = e.target.value;
+
+                      setForm((prev) => ({
+                        ...prev,
+                        role,
+                        branchId: "",
+                        branchIds: [],
+                      }));
+                    }}
+                  >
+                    <option value="user">User / Telecaller</option>
+                    <option value="manager">Manager</option>
+                  </select>
+                </div>
+
+                {/* PASSWORD */}
                 <div className="rd-kit-users-field">
                   <label htmlFor="rd-user-password">
                     {editingUser ? "New Password (Optional)" : "Password"}
                   </label>
 
-                  <input
-                    id="rd-user-password"
-                    type="password"
-                    name="password"
-                    value={form.password}
-                    onChange={handleChange}
-                    placeholder={
-                      editingUser
-                        ? "Enter new password to change"
-                        : "Enter password"
-                    }
-                    minLength="8"
-                    required={!editingUser}
-                    autoComplete="new-password"
-                  />
+                  <div className="rd-kit-users-password-wrap">
+                    <input
+                      id="rd-user-password"
+                      type={showPassword ? "text" : "password"}
+                      name="password"
+                      value={form.password}
+                      onChange={handleChange}
+                      placeholder={
+                        editingUser
+                          ? "Enter new password to change"
+                          : "Enter password"
+                      }
+                      minLength="8"
+                      required={!editingUser}
+                      autoComplete="new-password"
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      className="rd-kit-users-password-toggle"
+                      title={showPassword ? "Hide password" : "Show password"}
+                    >
+                      {showPassword ? <FiEyeOff /> : <FiEye />}
+                    </button>
+                  </div>
 
                   {editingUser && (
                     <small>Leave blank to keep the existing password.</small>
                   )}
                 </div>
 
-                <div className="rd-kit-users-field">
-                  <label htmlFor="rd-user-branch">Assign Branch</label>
-                  <select
-                    id="rd-user-branch"
-                    name="branchId"
-                    value={form.branchId}
-                    onChange={handleChange}
-                    required
-                  >
-                    <option value="">Select branch</option>
-                    {branches.map((branch) => (
-                      <option key={branch._id} value={branch._id}>
-                        {branch.branchName} ({branch.locationCode})
-                      </option>
-                    ))}
-                  </select>
+                {/* BRANCH ASSIGNMENT */}
+                <div className="rd-kit-users-field rd-kit-users-branch-field">
+                  <label>
+                    {form.role === "manager"
+                      ? "Assign Multiple Branches"
+                      : "Assign Branch"}
+                  </label>
+
+                  {form.role === "manager" ? (
+                    <div className="rd-kit-users-branch-list">
+                      <div className="rd-kit-users-branch-list-header">
+                        <span>Select manager branches</span>
+                        <strong>{form.branchIds.length} selected</strong>
+                      </div>
+
+                      {branches.map((branch) => {
+                        const branchId = String(branch.id || branch._id);
+                        const checked = form.branchIds.includes(branchId);
+
+                        return (
+                          <label
+                            key={branchId}
+                            className="rd-kit-users-branch-option"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) => {
+                                setForm((prev) => ({
+                                  ...prev,
+                                  branchIds: e.target.checked
+                                    ? [...prev.branchIds, branchId]
+                                    : prev.branchIds.filter(
+                                        (id) => id !== branchId,
+                                      ),
+                                }));
+                              }}
+                            />
+
+                            <span>
+                              {branch.branchName}
+                              {branch.locationCode
+                                ? ` (${branch.locationCode})`
+                                : ""}
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <select
+                      id="rd-user-branch"
+                      name="branchId"
+                      value={form.branchId}
+                      onChange={handleChange}
+                      required
+                    >
+                      <option value="">Select branch</option>
+
+                      {branches.map((branch) => (
+                        <option
+                          key={branch.id || branch._id}
+                          value={branch.id || branch._id}
+                        >
+                          {branch.branchName} ({branch.locationCode})
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
               </div>
 
               <div className="rd-kit-users-form-note">
                 <FiShield />
-                Standard user role
+                {form.role === "manager"
+                  ? `Manager access — ${form.branchIds.length} branches assigned. View only.`
+                  : "Standard user access — one assigned branch."}
               </div>
 
               <div className="rd-kit-users-modal-footer">
