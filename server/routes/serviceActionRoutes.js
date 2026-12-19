@@ -9,6 +9,12 @@ const {
     importServiceAction,
 } = require("../controllers/serviceActionController");
 
+const {
+  getServiceActionMaster,
+} = require("../controllers/serviceActionMasterController");
+
+
+
 const { protect } = require("../middleware/authMiddleware");
 
 const upload = multer({
@@ -28,6 +34,8 @@ const upload = multer({
 });
 
 router.get("/", protect, getServiceAction);
+
+router.get("/master", protect, getServiceActionMaster);
 
 router.post(
     "/import",

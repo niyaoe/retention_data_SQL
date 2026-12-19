@@ -1,10 +1,4 @@
-
-import {
-  Navigate,
-  Route,
-  Routes,
-  useOutletContext,
-} from "react-router-dom";
+import { Navigate, Route, Routes, useOutletContext } from "react-router-dom";
 
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
@@ -22,6 +16,7 @@ import ModelManagement from "./pages/ModelManagement";
 import ServiceExcelImport from "./pages/ServiceExcelImport";
 import DmsRetail from "./pages/DmsRetail";
 import ServiceAction from "./pages/ServiceAction";
+import ServiceActionMaster from "./pages/ServiceActionMaster";
 import ServiceActionExcelImport from "./pages/ServiceActionExcelImport";
 import CaseStatusManagement from "./pages/CaseStatusManagement";
 import FollowupDashboard from "./pages/FollowupDashboard";
@@ -53,6 +48,10 @@ function App() {
           <Route path="/chassis-master" element={<ChassisMaster />} />
           <Route path="/dms-retail" element={<DmsRetail />} />
           <Route path="/service-action" element={<ServiceAction />} />
+          <Route
+            path="/service-action-master"
+            element={<ServiceActionMaster />}
+          />
 
           {/* ADMIN ONLY */}
           <Route
@@ -126,22 +125,13 @@ function App() {
             element={<TelecallerDashboard />}
           />
 
-          <Route
-            path="/telecaller-calls"
-            element={<TelecallerCalls />}
-          />
+          <Route path="/telecaller-calls" element={<TelecallerCalls />} />
         </Route>
       </Route>
 
-      <Route
-        path="/"
-        element={<Navigate to="/dashboard" replace />}
-      />
+      <Route path="/" element={<Navigate to="/dashboard" replace />} />
 
-      <Route
-        path="*"
-        element={<Navigate to="/dashboard" replace />}
-      />
+      <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
   );
 }
