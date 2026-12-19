@@ -92,6 +92,11 @@ function FollowupDashboard() {
   const [caseSubstatusId, setCaseSubstatusId] = useState("");
 
   const [followupDateFilter, setFollowupDateFilter] = useState("");
+  const [contactDateFilter, setContactDateFilter] = useState("");
+
+  const [welcomeFollowupDateFilter, setWelcomeFollowupDateFilter] =
+    useState("");
+  const [welcomeContactDateFilter, setWelcomeContactDateFilter] = useState("");
 
   const substatusCache = useRef({});
 
@@ -146,6 +151,10 @@ function FollowupDashboard() {
       params.caseSubstatusId = caseSubstatusId;
     }
 
+    if (contactDateFilter) {
+      params.contactDate = contactDateFilter;
+    }
+
     const response = await api.get("/call-section/followups", { params });
 
     setFollowups(response.data.followups || []);
@@ -167,20 +176,27 @@ function FollowupDashboard() {
     caseStatusId,
     caseSubstatusId,
     followupDateFilter,
+    contactDateFilter,
   ]);
   // LOAD ACTIVE USERS FOR ADMIN
   const loadUsers = useCallback(async () => {
     if (!canFilterTelecallers) return;
 
-    const response = isAdmin
-      ? await api.get("/users")
-      : await api.get("/call-section/followups/telecallers");
+    try {
+      const response = isAdmin
+        ? await api.get("/users")
+        : await api.get("/call-section/followups/telecallers");
 
-    setUsers(
-      (response.data.users || []).filter(
-        (user) => user.is_active === 1 || user.is_active === true,
-      ),
-    );
+      const activeUsers = (response.data.users || []).filter((user) => {
+        const active = Number(user.is_active ?? user.isActive ?? 1);
+        return active === 1 && (!user.role || user.role === "user");
+      });
+
+      setUsers(activeUsers);
+    } catch (err) {
+      console.error("Load users error:", err);
+      setUsers([]);
+    }
   }, [canFilterTelecallers, isAdmin]);
 
   const loadWelcomeSummary = useCallback(async () => {
@@ -221,6 +237,14 @@ function FollowupDashboard() {
         params.updatedBy = updatedBy;
       }
 
+      if (welcomeFollowupDateFilter) {
+        params.followupDate = welcomeFollowupDateFilter;
+      }
+
+      if (welcomeContactDateFilter) {
+        params.contactDate = welcomeContactDateFilter;
+      }
+
       const response = await api.get("/call-section/welcome/followups", {
         params,
       });
@@ -249,6 +273,8 @@ function FollowupDashboard() {
     welcomeStatusFilter,
     canFilterTelecallers,
     updatedBy,
+    welcomeFollowupDateFilter,
+    welcomeContactDateFilter,
   ]);
 
   const loadWelcomeDashboard = useCallback(async () => {
@@ -730,7 +756,34 @@ function FollowupDashboard() {
                 <tr>
                   <th className="number-col">#</th>
                   <th>Chassis Number</th>
-                  <th>Contact Date</th>
+                  <th className="rd-fd-followup-date-header">
+                    <div className="rd-fd-date-header-filter">
+                      <span>Contact Date</span>
+                      <input
+                        type="date"
+                        value={contactDateFilter}
+                        onChange={(e) => {
+                          setContactDateFilter(e.target.value);
+                          setPage(1);
+                        }}
+                        title="Filter by contact date"
+                        aria-label="Filter by contact date"
+                      />
+                      {contactDateFilter && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setContactDateFilter("");
+                            setPage(1);
+                          }}
+                          title="Clear contact date filter"
+                          aria-label="Clear contact date filter"
+                        >
+                          <FiX />
+                        </button>
+                      )}
+                    </div>
+                  </th>
                   <th className="rd-fd-followup-date-header">
                     <div className="rd-fd-date-header-filter">
                       <span>Follow-up Date</span>
@@ -1056,8 +1109,61 @@ function FollowupDashboard() {
                 <tr>
                   <th className="number-col">#</th>
                   <th>Chassis Number</th>
-                  <th>Contact Date</th>
-                  <th>Follow-up Date</th>
+                  <th className="rd-fd-followup-date-header">
+                    <div className="rd-fd-date-header-filter">
+                      <span>Contact Date</span>
+                      <input
+                        type="date"
+                        value={welcomeContactDateFilter}
+                        onChange={(e) => {
+                          setWelcomeContactDateFilter(e.target.value);
+                          setWelcomePage(1);
+                        }}
+                        title="Filter by contact date"
+                        aria-label="Filter Welcome Calls by contact date"
+                      />
+                      {welcomeContactDateFilter && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setWelcomeContactDateFilter("");
+                            setWelcomePage(1);
+                          }}
+                          title="Clear contact date filter"
+                        >
+                          <FiX />
+                        </button>
+                      )}
+                    </div>
+                  </th>
+
+                  <th className="rd-fd-followup-date-header">
+                    <div className="rd-fd-date-header-filter">
+                      <span>Follow-up Date</span>
+                      <input
+                        type="date"
+                        value={welcomeFollowupDateFilter}
+                        onChange={(e) => {
+                          setWelcomeFollowupDateFilter(e.target.value);
+                          setWelcomePage(1);
+                        }}
+                        title="Filter by follow-up date"
+                        aria-label="Filter Welcome Calls by follow-up date"
+                      />
+                      {welcomeFollowupDateFilter && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setWelcomeFollowupDateFilter("");
+                            setWelcomePage(1);
+                          }}
+                          title="Clear follow-up date filter"
+                        >
+                          <FiX />
+                        </button>
+                      )}
+                    </div>
+                  </th>
                   <th>Called By</th>
                   <th>Customer Voice</th>
                   <th>Welcome Status</th>

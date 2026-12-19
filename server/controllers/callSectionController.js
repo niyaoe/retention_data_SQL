@@ -563,6 +563,7 @@ const getCallCase = async (req, res) => {
         DATE_FORMAT(c.contact_date, '%Y-%m-%d') AS contact_date,
         DATE_FORMAT(c.followup_date, '%Y-%m-%d') AS followup_date,
         DATE_FORMAT(c.booking_date, '%Y-%m-%d') AS booking_date,
+        DATE_FORMAT(c.shield_end_date, '%Y-%m-%d') AS shield_end_date,
         c.assigned_to,
 c.followup_completed_at,
 u.full_name AS assigned_to_name,
@@ -615,6 +616,7 @@ const saveCallCase = async (req, res) => {
             contactDate,
             followupDate,
             bookingDate,
+            shieldEndDate,
             phoneNumber,
             pincode,
             customerVoice,
@@ -698,6 +700,7 @@ const saveCallCase = async (req, res) => {
         const cleanContactDate = contactDate || null;
         const cleanFollowupDate = followupDate || null;
         const cleanBookingDate = bookingDate || null;
+        const cleanShieldEndDate = shieldEndDate || null;
         const cleanCustomerVoice =
             customerVoice === undefined || customerVoice === null
                 ? null
@@ -751,7 +754,8 @@ const saveCallCase = async (req, res) => {
         if (
             !validDate(cleanContactDate) ||
             !validDate(cleanFollowupDate) ||
-            !validDate(cleanBookingDate)
+            !validDate(cleanBookingDate) ||
+            !validDate(cleanShieldEndDate)
         ) {
 
 
@@ -863,7 +867,8 @@ const saveCallCase = async (req, res) => {
         ss.substatus_name,
         DATE_FORMAT(c.contact_date, '%Y-%m-%d') AS old_contact_date,
         DATE_FORMAT(c.booking_date, '%Y-%m-%d') AS old_booking_date,
-        DATE_FORMAT(c.followup_date, '%Y-%m-%d') AS old_followup_date
+        DATE_FORMAT(c.followup_date, '%Y-%m-%d') AS old_followup_date,
+        DATE_FORMAT(c.shield_end_date, '%Y-%m-%d') AS old_shield_end_date
       FROM chassis_call_cases c
       LEFT JOIN call_case_statuses s ON s.id = c.status_id
       LEFT JOIN call_case_substatuses ss ON ss.id = c.substatus_id
@@ -906,6 +911,7 @@ const saveCallCase = async (req, res) => {
             contactDate: oldCase.old_contact_date || null,
             followupDate: oldCase.old_followup_date || null,
             bookingDate: oldCase.old_booking_date || null,
+            shieldEndDate: oldCase.old_shield_end_date || null,
             customerVoice: oldCase.customer_voice || null,
             phoneNumber: oldCase.phone_number || null,
             pincode: oldCase.pincode || null,
@@ -918,6 +924,7 @@ const saveCallCase = async (req, res) => {
             contactDate: cleanContactDate,
             followupDate: cleanFollowupDate,
             bookingDate: cleanBookingDate,
+            shieldEndDate: cleanShieldEndDate,
             customerVoice: cleanCustomerVoice,
             phoneNumber: cleanPhoneNumber,
             pincode: cleanPincode,
@@ -946,6 +953,10 @@ const saveCallCase = async (req, res) => {
 
         if (oldValues.bookingDate !== newValues.bookingDate) {
             changedFields.push("bookingDate");
+        }
+
+        if (oldValues.shieldEndDate !== newValues.shieldEndDate) {
+            changedFields.push("shieldEndDate");
         }
 
         if (oldValues.customerVoice !== newValues.customerVoice) {
@@ -989,6 +1000,7 @@ const saveCallCase = async (req, res) => {
      contact_date = ?,
            followup_date = ?,
            booking_date = ?,
+           shield_end_date = ?,
       followup_completed_at = ?,
      phone_number = ?,
      pincode = ?,
@@ -1004,6 +1016,7 @@ const saveCallCase = async (req, res) => {
                 cleanContactDate,
                 cleanFollowupDate,
                 cleanBookingDate,
+                cleanShieldEndDate,
 
                 followupCompletedAt,
                 cleanPhoneNumber,
@@ -1044,6 +1057,8 @@ const saveCallCase = async (req, res) => {
           new_followup_date,
           old_booking_date,
           new_booking_date,
+          old_shield_end_date,
+new_shield_end_date,
           old_phone_number,
           new_phone_number,
           old_pincode,
@@ -1054,10 +1069,10 @@ const saveCallCase = async (req, res) => {
           updated_by,
           updated_by_name
                 ) VALUES (
-    ?, ?, ?, ?, ?, ?, ?,
-    ?, ?, ?, ?, ?, ?, ?,
-    ?, ?, ?, ?, ?, ?, ?,
-    ?, ?
+    ?, ?, ?, ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?, ?, ?, ?,
+    ?
 )`,
                 [
                     oldCase.id,
@@ -1074,6 +1089,8 @@ const saveCallCase = async (req, res) => {
                     newValues.followupDate,
                     oldValues.bookingDate,
                     newValues.bookingDate,
+                    oldValues.shieldEndDate,
+                    newValues.shieldEndDate,
                     oldValues.phoneNumber,
                     newValues.phoneNumber,
                     oldValues.pincode,
@@ -1164,6 +1181,12 @@ const getCallCaseHistory = async (req, res) => {
 
                 DATE_FORMAT(old_booking_date, '%Y-%m-%d') AS old_booking_date,
                 DATE_FORMAT(new_booking_date, '%Y-%m-%d') AS new_booking_date,
+
+                DATE_FORMAT(old_shield_end_date, '%Y-%m-%d') AS old_shield_end_date,
+DATE_FORMAT(new_shield_end_date, '%Y-%m-%d') AS new_shield_end_date,
+
+DATE_FORMAT(old_rsa_end_date, '%Y-%m-%d') AS old_rsa_end_date,
+DATE_FORMAT(new_rsa_end_date, '%Y-%m-%d') AS new_rsa_end_date,
 
                 old_phone_number,
                 new_phone_number,
@@ -1422,6 +1445,21 @@ const getFollowupSummary = async (req, res) => {
     }
 };
 
+const isValidDateOnly = (value) => {
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        return false;
+    }
+
+    const [year, month, day] = value.split("-").map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+
+    return (
+        date.getUTCFullYear() === year &&
+        date.getUTCMonth() === month - 1 &&
+        date.getUTCDate() === day
+    );
+};
+
 
 // GET FOLLOW-UP DASHBOARD LIST
 const getFollowups = async (req, res) => {
@@ -1502,6 +1540,15 @@ const getFollowups = async (req, res) => {
         }
 
         const followupDate = req.query.followupDate || null;
+
+        const contactDate = req.query.contactDate || null;
+
+        if (contactDate && !isValidDateOnly(contactDate)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid contact date",
+            });
+        }
 
         if (followupDate) {
             const isValidFollowupDate =
@@ -1680,6 +1727,11 @@ const getFollowups = async (req, res) => {
         if (followupDate) {
             where.push("c.followup_date = ?");
             params.push(followupDate);
+        }
+
+        if (contactDate) {
+            where.push("c.contact_date = ?");
+            params.push(contactDate);
         }
 
         const whereSQL = where.length
@@ -2174,6 +2226,8 @@ const getWelcomeCall = async (req, res) => {
                 w.call_status,
                 DATE_FORMAT(w.contact_date, '%Y-%m-%d') AS contact_date,
                 DATE_FORMAT(w.followup_date, '%Y-%m-%d') AS followup_date,
+                DATE_FORMAT(w.shield_end_date, '%Y-%m-%d') AS shield_end_date,
+DATE_FORMAT(w.rsa_end_date, '%Y-%m-%d') AS rsa_end_date,
                 w.phone_number,
                 w.pincode,
                 w.customer_voice,
@@ -2221,6 +2275,8 @@ const saveWelcomeCall = async (req, res) => {
             callStatus,
             contactDate,
             followupDate,
+            shieldEndDate,
+            rsaEndDate,
             phoneNumber,
             pincode,
             customerVoice,
@@ -2237,6 +2293,8 @@ const saveWelcomeCall = async (req, res) => {
         const cleanStatusId = statusId ? Number(statusId) : null;
         const cleanSubstatusId = substatusId ? Number(substatusId) : null;
         const cleanCallStatus = String(callStatus || "").trim();
+        const cleanShieldEndDate = shieldEndDate || null;
+        const cleanRsaEndDate = rsaEndDate || null;
 
         const allowedWelcomeCallStatuses = [
             "Due",
@@ -2303,10 +2361,15 @@ const saveWelcomeCall = async (req, res) => {
             );
         };
 
-        if (!validDate(cleanContactDate) || !validDate(cleanFollowupDate)) {
+        if (
+            !validDate(cleanContactDate) ||
+            !validDate(cleanFollowupDate) ||
+            !validDate(cleanShieldEndDate) ||
+            !validDate(cleanRsaEndDate)
+        ) {
             return res.status(400).json({
                 success: false,
-                message: "Invalid contact date or follow-up date",
+                message: "Invalid date",
             });
         }
 
@@ -2409,7 +2472,9 @@ const saveWelcomeCall = async (req, res) => {
                 s.status_name,
                 ss.substatus_name,
                 DATE_FORMAT(w.contact_date, '%Y-%m-%d') AS old_contact_date,
-                DATE_FORMAT(w.followup_date, '%Y-%m-%d') AS old_followup_date
+                DATE_FORMAT(w.followup_date, '%Y-%m-%d') AS old_followup_date,
+                DATE_FORMAT(w.shield_end_date, '%Y-%m-%d') AS old_shield_end_date,
+DATE_FORMAT(w.rsa_end_date, '%Y-%m-%d') AS old_rsa_end_date
             FROM chassis_welcome_calls w
             LEFT JOIN welcome_call_statuses s
                 ON s.id = w.status_id
@@ -2431,6 +2496,8 @@ const saveWelcomeCall = async (req, res) => {
             callStatus: old.call_status || null,
             contactDate: old.old_contact_date || null,
             followupDate: old.old_followup_date || null,
+            shieldEndDate: old.old_shield_end_date || null,
+            rsaEndDate: old.old_rsa_end_date || null,
             phoneNumber: old.phone_number || null,
             pincode: old.pincode || null,
             customerVoice: old.customer_voice || null,
@@ -2443,6 +2510,8 @@ const saveWelcomeCall = async (req, res) => {
             callStatus: cleanCallStatus,
             contactDate: cleanContactDate,
             followupDate: cleanFollowupDate,
+            shieldEndDate: cleanShieldEndDate,
+            rsaEndDate: cleanRsaEndDate,
             phoneNumber: cleanPhone || null,
             pincode: cleanPincode || null,
             customerVoice: cleanVoice,
@@ -2470,6 +2539,14 @@ const saveWelcomeCall = async (req, res) => {
 
         if (oldValues.followupDate !== newValues.followupDate) {
             changedFields.push("followupDate");
+        }
+
+        if (oldValues.shieldEndDate !== newValues.shieldEndDate) {
+            changedFields.push("shieldEndDate");
+        }
+
+        if (oldValues.rsaEndDate !== newValues.rsaEndDate) {
+            changedFields.push("rsaEndDate");
         }
 
         if (oldValues.phoneNumber !== newValues.phoneNumber) {
@@ -2501,6 +2578,8 @@ const saveWelcomeCall = async (req, res) => {
                 call_status = ?,
                 contact_date = ?,
                 followup_date = ?,
+                shield_end_date = ?,
+rsa_end_date = ?,
                 phone_number = ?,
                 pincode = ?,
                 customer_voice = ?,
@@ -2515,6 +2594,8 @@ const saveWelcomeCall = async (req, res) => {
             cleanCallStatus,
             cleanContactDate,
             cleanFollowupDate,
+            cleanShieldEndDate,
+            cleanRsaEndDate,
             cleanPhone || null,
             cleanPincode || null,
             cleanVoice,
@@ -2550,6 +2631,10 @@ const saveWelcomeCall = async (req, res) => {
                     new_contact_date,
                     old_followup_date,
                     new_followup_date,
+                    old_shield_end_date,
+new_shield_end_date,
+old_rsa_end_date,
+new_rsa_end_date,
                     old_phone_number,
                     new_phone_number,
                     old_pincode,
@@ -2565,7 +2650,7 @@ const saveWelcomeCall = async (req, res) => {
     ?, ?, 'WELCOME',
     ?, ?, ?, ?, ?, ?,
     ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-    ?, ?, ?, ?, ?
+    ?, ?, ?, ?, ?, ?, ?, ?, ?
 )
             `, [
                 caseId,
@@ -2580,6 +2665,10 @@ const saveWelcomeCall = async (req, res) => {
                 newValues.contactDate,
                 oldValues.followupDate,
                 newValues.followupDate,
+                oldValues.shieldEndDate,
+                newValues.shieldEndDate,
+                oldValues.rsaEndDate,
+                newValues.rsaEndDate,
                 oldValues.phoneNumber,
                 newValues.phoneNumber,
                 oldValues.pincode,
@@ -2633,6 +2722,8 @@ const getWelcomeFollowupSummary = async (req, res) => {
 
         const where = [];
         const params = [];
+
+
 
         // ADMIN: optionally filter by selected user.
         if (isAdmin && req.query.updatedBy) {
@@ -2860,8 +2951,27 @@ const getWelcomeFollowups = async (req, res) => {
             });
         }
 
+        const followupDate = req.query.followupDate || null;
+        const contactDate = req.query.contactDate || null;
+
+        if (followupDate && !isValidDateOnly(followupDate)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid follow-up date",
+            });
+        }
+
+        if (contactDate && !isValidDateOnly(contactDate)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid contact date",
+            });
+        }
+
         const where = [];
         const params = [];
+
+
 
         // MANAGER: only Welcome Calls handled by active telecallers
         // belonging to the manager's assigned branches.
@@ -2995,6 +3105,17 @@ const getWelcomeFollowups = async (req, res) => {
         if (status) {
             where.push("w.call_status = ?");
             params.push(status);
+        }
+
+        // Date filters.
+        if (followupDate) {
+            where.push("w.followup_date = ?");
+            params.push(followupDate);
+        }
+
+        if (contactDate) {
+            where.push("w.contact_date = ?");
+            params.push(contactDate);
         }
 
         const whereSQL = where.length

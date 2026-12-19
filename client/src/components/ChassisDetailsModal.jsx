@@ -31,6 +31,7 @@ const initialCallForm = {
   contactDate: "",
   followupDate: "",
   bookingDate: "",
+  shieldEndDate: "",
   phoneNumber: "",
   pincode: "",
   customerVoice: "",
@@ -80,6 +81,8 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
     statusId: "",
     substatusId: "",
     followupDate: "",
+    shieldEndDate: "",
+    rsaEndDate: "",
     phoneNumber: "",
     pincode: "",
     callStatus: "",
@@ -231,6 +234,7 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
           substatusId: selectedSubstatusId,
           contactDate: currentCase?.contact_date || "",
           followupDate: currentCase?.followup_date || "",
+          shieldEndDate: currentCase?.shield_end_date || "",
           bookingDate: currentCase?.booking_date || "",
           phoneNumber: currentCase?.phone_number || "",
           pincode: currentCase?.pincode || "",
@@ -270,6 +274,8 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
             statusId: selectedWelcomeStatus,
             substatusId: String(currentWelcome?.substatus_id || ""),
             followupDate: currentWelcome?.followup_date || "",
+            shieldEndDate: currentWelcome?.shield_end_date || "",
+            rsaEndDate: currentWelcome?.rsa_end_date || "",
             phoneNumber: currentWelcome?.phone_number || "",
             pincode: currentWelcome?.pincode || "",
             callStatus: currentWelcome?.call_status || "",
@@ -615,6 +621,9 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
         substatusId: welcomeForm.substatusId || null,
         contactDate: welcomeForm.contactDate || null,
         followupDate: welcomeForm.followupDate || null,
+
+        shieldEndDate: welcomeForm.shieldEndDate || null,
+        rsaEndDate: welcomeForm.rsaEndDate || null,
       });
 
       const response = await api.get(`/call-section/welcome/${encodedChassis}`);
@@ -657,6 +666,9 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
         contactDate: callForm.contactDate || null,
         followupDate: callForm.followupDate || null,
         bookingDate: showBookingDate ? callForm.bookingDate || null : null,
+
+        shieldEndDate: callForm.shieldEndDate || null,
+
         phoneNumber: callForm.phoneNumber,
         pincode: callForm.pincode,
         customerVoice: callForm.customerVoice,
@@ -1182,6 +1194,20 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
                           )}
 
                           <div className="rd-k44-field">
+                            <label htmlFor="rdServiceShieldEndDate">
+                              Shield End Date
+                            </label>
+
+                            <input
+                              id="rdServiceShieldEndDate"
+                              type="date"
+                              name="shieldEndDate"
+                              value={callForm.shieldEndDate}
+                              onChange={handleCallChange}
+                            />
+                          </div>
+
+                          <div className="rd-k44-field">
                             <label htmlFor="rdCallPhone">Phone Number</label>
 
                             <input
@@ -1392,6 +1418,34 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
                           </div>
 
                           <div className="rd-k44-field">
+                            <label htmlFor="rdWelcomeShieldEndDate">
+                              Shield End Date
+                            </label>
+
+                            <input
+                              id="rdWelcomeShieldEndDate"
+                              type="date"
+                              name="shieldEndDate"
+                              value={welcomeForm.shieldEndDate}
+                              onChange={handleWelcomeChange}
+                            />
+                          </div>
+
+                          <div className="rd-k44-field">
+                            <label htmlFor="rdWelcomeRsaEndDate">
+                              RSA End Date
+                            </label>
+
+                            <input
+                              id="rdWelcomeRsaEndDate"
+                              type="date"
+                              name="rsaEndDate"
+                              value={welcomeForm.rsaEndDate}
+                              onChange={handleWelcomeChange}
+                            />
+                          </div>
+
+                          <div className="rd-k44-field">
                             <label htmlFor="rdWelcomePhone">Phone Number</label>
                             <input
                               id="rdWelcomePhone"
@@ -1520,6 +1574,8 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
                               <th>Contact Date</th>
                               <th>Follow-up Date</th>
                               <th>Booking Date</th>
+                              <th>Shield End Date</th>
+                              <th>RSA End Date</th>
                               <th>Phone Number</th>
                               <th>Pincode</th>
                               <th>D+1 Remarks</th>
@@ -1573,6 +1629,20 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
                                   <HistoryChange
                                     oldValue={item.old_booking_date}
                                     newValue={item.new_booking_date}
+                                  />
+                                </td>
+
+                                <td>
+                                  <HistoryChange
+                                    oldValue={item.old_shield_end_date}
+                                    newValue={item.new_shield_end_date}
+                                  />
+                                </td>
+
+                                <td>
+                                  <HistoryChange
+                                    oldValue={item.old_rsa_end_date}
+                                    newValue={item.new_rsa_end_date}
                                   />
                                 </td>
 

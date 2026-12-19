@@ -689,6 +689,7 @@ function ChassisMaster() {
                         <div
                           className="rd-kit-sales-master-place"
                           title={`Place: ${record.place || "—"} | District: ${record.district || "—"}`}
+                          data-tooltip={`Place: ${record.place || "—"} | District: ${record.district || "—"}`}
                         >
                           <strong>{record.place || "—"}</strong>
                           <small>{record.district || "—"}</small>
