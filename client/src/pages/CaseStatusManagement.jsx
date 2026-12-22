@@ -12,6 +12,7 @@ import {
   FiChevronDown,
   FiChevronRight,
   FiLayers,
+  FiPhoneCall,
 } from "react-icons/fi";
 
 import api from "../services/api";
@@ -43,10 +44,13 @@ function CaseStatusManagement() {
       setLoading(true);
       setError("");
 
-      const endpoint =
-        activeTab === "welcome"
-          ? "/call-section/welcome/admin/statuses"
-          : "/call-section/admin/statuses";
+      let endpoint = "/call-section/admin/statuses";
+
+      if (activeTab === "welcome") {
+        endpoint = "/call-section/welcome/admin/statuses";
+      } else if (activeTab === "sa") {
+        endpoint = "/call-section/sa/admin/statuses";
+      }
 
       const response = await api.get(endpoint);
 
@@ -125,11 +129,15 @@ function CaseStatusManagement() {
   };
 
   // Keep Service and Welcome configuration completely separate.
-  const configBase = activeTab === "welcome"
-    ? "/call-section/welcome"
-    : "/call-section";
+  const configBase =
+    activeTab === "welcome"
+      ? "/call-section/welcome"
+      : activeTab === "sa"
+        ? "/call-section/sa"
+        : "/call-section";
 
-  const sectionLabel = activeTab === "welcome" ? "Welcome" : "Case";
+  const sectionLabel =
+    activeTab === "welcome" ? "Welcome" : activeTab === "sa" ? "SA" : "Case";
 
   // SAVE STATUS / SUBSTATUS
   const handleSubmit = async (e) => {
@@ -330,7 +338,11 @@ function CaseStatusManagement() {
       </div>
 
       {/* SERVICE / WELCOME CONFIGURATION TABS */}
-      <div className="rd-kit-case-tabs" role="tablist" aria-label="Status configuration">
+      <div
+        className="rd-kit-case-tabs"
+        role="tablist"
+        aria-label="Status configuration"
+      >
         <button
           type="button"
           role="tab"
@@ -360,6 +372,21 @@ function CaseStatusManagement() {
         >
           <FiLayers />
           <span>Welcome Call</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "sa"}
+          className={activeTab === "sa" ? "active" : ""}
+          onClick={() => {
+            setActiveTab("sa");
+            setSearch("");
+            setError("");
+            setSuccess("");
+          }}
+        >
+          <FiPhoneCall />
+          <span>SA Call</span>
         </button>
       </div>
 
@@ -469,7 +496,9 @@ function CaseStatusManagement() {
             Loading {sectionLabel.toLowerCase()} statuses...
           </div>
         ) : filteredStatuses.length === 0 ? (
-          <div className="rd-kit-case-empty">No {sectionLabel.toLowerCase()} statuses found.</div>
+          <div className="rd-kit-case-empty">
+            No {sectionLabel.toLowerCase()} statuses found.
+          </div>
         ) : (
           filteredStatuses.map((status) => {
             const children = getSubstatuses(status.id);

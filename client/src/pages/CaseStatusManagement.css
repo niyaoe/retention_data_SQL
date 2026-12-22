@@ -1156,3 +1156,23 @@
     font-size: 10px;
   }
 }
+
+
+
+/* SA CALL TAB */
+
+.rd-kit-case-tabs button svg {
+  flex-shrink: 0;
+}
+
+.rd-kit-case-tabs button.active {
+  background: var(--rc-orange);
+  color: #fff;
+}
+
+@media (max-width: 420px) {
+  .rd-kit-case-tabs button {
+    gap: 5px;
+    padding: 7px 6px;
+  }
+}

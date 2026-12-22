@@ -76,6 +76,23 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
   const [welcomeError, setWelcomeError] = useState("");
   const [welcomeSuccess, setWelcomeSuccess] = useState("");
 
+  const [saStatuses, setSAStatuses] = useState([]);
+  const [saSubstatuses, setSASubstatuses] = useState([]);
+  const [saCall, setSACall] = useState(null);
+  const [savingSA, setSavingSA] = useState(false);
+  const [saError, setSAError] = useState("");
+  const [saSuccess, setSASuccess] = useState("");
+  const [saForm, setSAForm] = useState({
+    contactDate: "",
+    statusId: "",
+    substatusId: "",
+    followupDate: "",
+    phoneNumber: "",
+    pincode: "",
+    callStatus: "",
+    saRemarks: "",
+  });
+
   const [welcomeForm, setWelcomeForm] = useState({
     contactDate: "",
     statusId: "",
@@ -200,6 +217,21 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
         });
         setWelcomeError("");
         setWelcomeSuccess("");
+        setSAStatuses([]);
+        setSASubstatuses([]);
+        setSACall(null);
+        setSAForm({
+          contactDate: "",
+          statusId: "",
+          substatusId: "",
+          followupDate: "",
+          phoneNumber: "",
+          pincode: "",
+          callStatus: "",
+          saRemarks: "",
+        });
+        setSAError("");
+        setSASuccess("");
         setActiveCallSection("service");
 
         const encodedChassis = encodeURIComponent(chassisNumber);
@@ -293,6 +325,36 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
 
             if (!active) return;
             setWelcomeSubstatuses(response.data.substatuses || []);
+          }
+        }
+
+        const [saStatusResponse, saResponse] = await Promise.all([
+          api.get("/call-section/sa/statuses"),
+          api.get(`/call-section/sa/${encodedChassis}`),
+        ]);
+        if (!active) return;
+        const saStatusList = saStatusResponse.data.statuses || [];
+        const currentSA = saResponse.data.saCall;
+        setSAStatuses(saStatusList);
+        setSACall(currentSA);
+        if (currentSA) {
+          const selectedSAStatus = String(currentSA.status_id || "");
+          setSAForm({
+            contactDate: currentSA.contact_date || "",
+            statusId: selectedSAStatus,
+            substatusId: String(currentSA.substatus_id || ""),
+            followupDate: currentSA.followup_date || "",
+            phoneNumber: currentSA.phone_number || "",
+            pincode: currentSA.pincode || "",
+            callStatus: currentSA.call_status || "",
+            saRemarks: currentSA.sa_remarks || "",
+          });
+          if (selectedSAStatus) {
+            const saSubResponse = await api.get(
+              `/call-section/sa/statuses/${selectedSAStatus}/substatuses`,
+            );
+            if (!active) return;
+            setSASubstatuses(saSubResponse.data.substatuses || []);
           }
         }
       } catch (err) {
@@ -597,6 +659,69 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
       setWelcomeError(
         err.response?.data?.message || "Unable to load Welcome Substatuses",
       );
+    }
+  };
+
+  const handleSAChange = (e) => {
+    const { name, value } = e.target;
+    const cleanValue =
+      name === "phoneNumber"
+        ? value.replace(/\D/g, "").slice(0, 10)
+        : name === "pincode"
+          ? value.replace(/\D/g, "").slice(0, 6)
+          : value;
+    setSAForm((prev) => ({ ...prev, [name]: cleanValue }));
+    setSAError("");
+    setSASuccess("");
+  };
+
+  const handleSAStatusChange = async (e) => {
+    const statusId = e.target.value;
+    setSAForm((prev) => ({ ...prev, statusId, substatusId: "" }));
+    setSASubstatuses([]);
+    setSAError("");
+    if (!statusId) return;
+    try {
+      const response = await api.get(
+        `/call-section/sa/statuses/${statusId}/substatuses`,
+      );
+      setSASubstatuses(response.data.substatuses || []);
+    } catch (err) {
+      setSAError(
+        err.response?.data?.message || "Unable to load SA substatuses",
+      );
+    }
+  };
+
+  const handleSaveSA = async (e) => {
+    e.preventDefault();
+    if (saForm.callStatus === "Follow-up" && !saForm.followupDate) {
+      setSAError("Please select a Follow-up Date.");
+      return;
+    }
+    try {
+      setSavingSA(true);
+      setSAError("");
+      setSASuccess("");
+      const encodedChassis = encodeURIComponent(chassisNumber);
+      await api.put(`/call-section/sa/${encodedChassis}`, {
+        ...saForm,
+        statusId: saForm.statusId || null,
+        substatusId: saForm.substatusId || null,
+        contactDate: saForm.contactDate || null,
+        followupDate: saForm.followupDate || null,
+      });
+      const [saResponse, historyResponse] = await Promise.all([
+        api.get(`/call-section/sa/${encodedChassis}`),
+        api.get(`/call-section/${encodedChassis}/history`),
+      ]);
+      setSACall(saResponse.data.saCall);
+      setHistory(historyResponse.data.history || []);
+      setSASuccess("SA Call saved successfully");
+    } catch (err) {
+      setSAError(err.response?.data?.message || "Unable to save SA Call");
+    } finally {
+      setSavingSA(false);
     }
   };
 
@@ -1090,9 +1215,173 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
                       >
                         <FiUser /> Welcome Call
                       </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeCallSection === "sa"}
+                        className={activeCallSection === "sa" ? "active" : ""}
+                        onClick={() => setActiveCallSection("sa")}
+                      >
+                        <FiActivity /> SA Call
+                      </button>
                     </div>
 
-                    {activeCallSection === "service" ? (
+                    {activeCallSection === "sa" ? (
+                      <form
+                        className="rd-k44-call-form"
+                        onSubmit={handleSaveSA}
+                      >
+                        <div className="rd-k44-call-grid">
+                          <div className="rd-k44-field">
+                            <label htmlFor="rdSAContactDate">
+                              Contact Date
+                            </label>
+                            <input
+                              id="rdSAContactDate"
+                              type="date"
+                              name="contactDate"
+                              value={saForm.contactDate}
+                              onChange={handleSAChange}
+                              required
+                            />
+                          </div>
+                          <div className="rd-k44-field">
+                            <label htmlFor="rdSAStatus">SA Status</label>
+                            <select
+                              id="rdSAStatus"
+                              name="statusId"
+                              value={saForm.statusId}
+                              onChange={handleSAStatusChange}
+                            >
+                              <option value="">Select SA status</option>
+                              {saStatuses.map((status) => (
+                                <option key={status.id} value={status.id}>
+                                  {status.status_name}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="rd-k44-field">
+                            <label htmlFor="rdSASubstatus">SA Substatus</label>
+                            <select
+                              id="rdSASubstatus"
+                              name="substatusId"
+                              value={saForm.substatusId}
+                              onChange={handleSAChange}
+                              disabled={!saForm.statusId}
+                            >
+                              <option value="">
+                                {saForm.statusId
+                                  ? "Select SA substatus"
+                                  : "Select status first"}
+                              </option>
+                              {saSubstatuses.map((substatus) => (
+                                <option key={substatus.id} value={substatus.id}>
+                                  {substatus.substatus_name}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="rd-k44-field">
+                            <label htmlFor="rdSAFollowupDate">
+                              Follow-up Date
+                              {saForm.callStatus === "Follow-up" && (
+                                <span style={{ color: "#e64a19" }}> *</span>
+                              )}
+                            </label>
+                            <input
+                              id="rdSAFollowupDate"
+                              type="date"
+                              name="followupDate"
+                              value={saForm.followupDate}
+                              onChange={handleSAChange}
+                              required={saForm.callStatus === "Follow-up"}
+                            />
+                          </div>
+                          <div className="rd-k44-field">
+                            <label htmlFor="rdSAPhone">Phone Number</label>
+                            <input
+                              id="rdSAPhone"
+                              type="text"
+                              name="phoneNumber"
+                              inputMode="numeric"
+                              maxLength={10}
+                              placeholder="10-digit phone number"
+                              value={saForm.phoneNumber}
+                              onChange={handleSAChange}
+                            />
+                          </div>
+                          <div className="rd-k44-field">
+                            <label htmlFor="rdSAPincode">Pincode</label>
+                            <input
+                              id="rdSAPincode"
+                              type="text"
+                              name="pincode"
+                              inputMode="numeric"
+                              maxLength={6}
+                              placeholder="6-digit pincode"
+                              value={saForm.pincode}
+                              onChange={handleSAChange}
+                            />
+                          </div>
+                          <div className="rd-k44-field">
+                            <label htmlFor="rdSACallStatus">
+                              SA Call Status
+                            </label>
+                            <select
+                              id="rdSACallStatus"
+                              name="callStatus"
+                              value={saForm.callStatus}
+                              onChange={handleSAChange}
+                              required
+                            >
+                              <option value="">Select SA Call Status</option>
+                              <option value="Closed">Closed</option>
+                              <option value="Complaint">Complaint</option>
+                              <option value="Follow-up">Follow-up</option>
+                            </select>
+                          </div>
+                          <div className="rd-k44-field rd-k44-voice-field">
+                            <label htmlFor="rdSARemarks">SA Remarks</label>
+                            <textarea
+                              id="rdSARemarks"
+                              name="saRemarks"
+                              rows={2}
+                              placeholder="Enter Service Advisor call remarks..."
+                              value={saForm.saRemarks}
+                              onChange={handleSAChange}
+                            />
+                          </div>
+                        </div>
+                        {saError && (
+                          <div className="rd-k44-call-alert error">
+                            <FiAlertCircle />
+                            <span>{saError}</span>
+                          </div>
+                        )}
+                        {saSuccess && (
+                          <div className="rd-k44-call-alert success">
+                            <FiCheckCircle />
+                            <span>{saSuccess}</span>
+                          </div>
+                        )}
+                        <div className="rd-k44-call-actions">
+                          <span>
+                            {saCall?.updated_by_name
+                              ? `Last updated by ${saCall.updated_by_name}`
+                              : "No previous SA Call update"}
+                          </span>
+                          <button type="submit" disabled={savingSA}>
+                            {savingSA ? (
+                              <FiRefreshCw className="rd-k44-spin" />
+                            ) : (
+                              <FiSave />
+                            )}
+                            {savingSA ? "Saving..." : "Save SA Call"}
+                          </button>
+                        </div>
+                      </form>
+                    ) : activeCallSection === "service" ? (
                       <form
                         className="rd-k44-call-form"
                         onSubmit={handleSaveCall}
@@ -1579,6 +1868,7 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
                               <th>Phone Number</th>
                               <th>Pincode</th>
                               <th>D+1 Remarks</th>
+                              <th>SA Remarks</th>
                               <th>Customer Voice</th>
                               <th>Call Status</th>
                             </tr>
@@ -1593,11 +1883,13 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
 
                                 <td>
                                   <span
-                                    className={`rd-k44-call-type ${item.call_type === "WELCOME" ? "welcome" : "service"}`}
+                                    className={`rd-k44-call-type ${item.call_type === "WELCOME" ? "welcome" : item.call_type === "SA" ? "sa" : "service"}`}
                                   >
                                     {item.call_type === "WELCOME"
                                       ? "Welcome Call"
-                                      : "Service Call"}
+                                      : item.call_type === "SA"
+                                        ? "SA Call"
+                                        : "Service Call"}
                                   </span>
                                 </td>
 
@@ -1664,6 +1956,13 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
                                   <HistoryChange
                                     oldValue={item.old_d1_remarks}
                                     newValue={item.new_d1_remarks}
+                                  />
+                                </td>
+
+                                <td className="rd-k44-history-voice">
+                                  <HistoryChange
+                                    oldValue={item.old_sa_remarks}
+                                    newValue={item.new_sa_remarks}
                                   />
                                 </td>
 

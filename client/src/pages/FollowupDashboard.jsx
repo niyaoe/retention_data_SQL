@@ -63,6 +63,34 @@ function FollowupDashboard() {
   const [welcomeLoading, setWelcomeLoading] = useState(false);
   const [welcomeSearch, setWelcomeSearch] = useState("");
 
+  const [saView, setSAView] = useState("due");
+  const [saStatusFilter, setSAStatusFilter] = useState("");
+
+  const [saSummary, setSASummary] = useState({
+    total: 0,
+    due: 0,
+    completed: 0,
+    complaints: 0,
+    followups: 0,
+  });
+
+  const [saFollowups, setSAFollowups] = useState([]);
+  const [saPage, setSAPage] = useState(1);
+
+  const [saPagination, setSAPagination] = useState({
+    page: 1,
+    limit: PAGE_LIMIT,
+    total: 0,
+    totalPages: 0,
+  });
+
+  const [saLoading, setSALoading] = useState(false);
+  const [saSearch, setSASearch] = useState("");
+
+  const [saFollowupDateFilter, setSAFollowupDateFilter] = useState("");
+
+  const [saContactDateFilter, setSAContactDateFilter] = useState("");
+
   const [followups, setFollowups] = useState([]);
   const [users, setUsers] = useState([]);
 
@@ -219,6 +247,83 @@ function FollowupDashboard() {
     );
   }, [canFilterTelecallers, updatedBy]);
 
+  const loadSASummary = useCallback(async () => {
+    const params = {};
+
+    if (canFilterTelecallers && updatedBy) {
+      params.updatedBy = updatedBy;
+    }
+
+    const response = await api.get("/call-section/sa/followups/summary", {
+      params,
+    });
+
+    setSASummary(
+      response.data.summary || {
+        total: 0,
+        due: 0,
+        completed: 0,
+        complaints: 0,
+        followups: 0,
+      },
+    );
+  }, [canFilterTelecallers, updatedBy]);
+
+  const loadSAFollowups = useCallback(async () => {
+    setSALoading(true);
+
+    try {
+      const params = {
+        page: saPage,
+        limit: PAGE_LIMIT,
+        view: saView,
+      };
+
+      if (saView === "due" && saStatusFilter) {
+        params.status = saStatusFilter;
+      }
+
+      if (canFilterTelecallers && updatedBy) {
+        params.updatedBy = updatedBy;
+      }
+
+      if (saFollowupDateFilter) {
+        params.followupDate = saFollowupDateFilter;
+      }
+
+      if (saContactDateFilter) {
+        params.contactDate = saContactDateFilter;
+      }
+
+      const response = await api.get("/call-section/sa/followups", { params });
+
+      setSAFollowups(response.data.followups || []);
+
+      setSAPagination(
+        response.data.pagination || {
+          page: 1,
+          limit: PAGE_LIMIT,
+          total: 0,
+          totalPages: 0,
+        },
+      );
+    } catch (err) {
+      setError(
+        err.response?.data?.message || "Unable to load SA Call follow-ups.",
+      );
+    } finally {
+      setSALoading(false);
+    }
+  }, [
+    saPage,
+    saView,
+    saStatusFilter,
+    canFilterTelecallers,
+    updatedBy,
+    saFollowupDateFilter,
+    saContactDateFilter,
+  ]);
+
   const loadWelcomeFollowups = useCallback(async () => {
     setWelcomeLoading(true);
 
@@ -276,6 +381,53 @@ function FollowupDashboard() {
     welcomeFollowupDateFilter,
     welcomeContactDateFilter,
   ]);
+
+  const loadSADashboard = useCallback(async () => {
+    setError("");
+
+    try {
+      await Promise.all([loadSASummary(), loadSAFollowups(), loadUsers()]);
+    } catch (err) {
+      setError(
+        err.response?.data?.message || "Unable to load SA Call dashboard.",
+      );
+    }
+  }, [loadSASummary, loadSAFollowups, loadUsers]);
+
+  useEffect(() => {
+    if (mainTab === "sa") {
+      loadSADashboard();
+    }
+  }, [mainTab, loadSADashboard]);
+
+  const handleSAViewChange = (nextView) => {
+    setSAView(nextView);
+    setSAStatusFilter("");
+    setSAPage(1);
+    setSASearch("");
+  };
+
+  const handleSAStatusChange = (nextStatus) => {
+    setSAStatusFilter(nextStatus);
+    setSAPage(1);
+    setSASearch("");
+  };
+
+  const filteredSAFollowups = saFollowups.filter((item) => {
+    const term = saSearch.toLowerCase().trim();
+
+    if (!term) return true;
+
+    return (
+      item.chassis_number?.toLowerCase().includes(term) ||
+      item.phone_number?.toLowerCase().includes(term) ||
+      item.status_name?.toLowerCase().includes(term) ||
+      item.substatus_name?.toLowerCase().includes(term) ||
+      item.call_status?.toLowerCase().includes(term) ||
+      item.updated_by_name?.toLowerCase().includes(term) ||
+      item.sa_remarks?.toLowerCase().includes(term)
+    );
+  });
 
   const loadWelcomeDashboard = useCallback(async () => {
     setError("");
@@ -386,10 +538,14 @@ function FollowupDashboard() {
 
   const handleMainTabChange = (tab) => {
     setMainTab(tab);
+
     setPage(1);
     setWelcomePage(1);
+    setSAPage(1);
+
     setSearch("");
     setWelcomeSearch("");
+    setSASearch("");
   };
 
   const handleWelcomeViewChange = (nextView) => {
@@ -509,12 +665,20 @@ function FollowupDashboard() {
         <button
           type="button"
           className="rd-fd-refresh"
-          onClick={mainTab === "service" ? loadDashboard : loadWelcomeDashboard}
-          disabled={loading || welcomeLoading}
+          onClick={
+            mainTab === "service"
+              ? loadDashboard
+              : mainTab === "welcome"
+                ? loadWelcomeDashboard
+                : loadSADashboard
+          }
+          disabled={loading || welcomeLoading || saLoading}
           title="Refresh dashboard"
         >
           <FiRefreshCw
-            className={loading || welcomeLoading ? "rd-fd-spin" : ""}
+            className={
+              loading || welcomeLoading || saLoading ? "rd-fd-spin" : ""
+            }
           />
           <span>Refresh</span>
         </button>
@@ -569,6 +733,15 @@ function FollowupDashboard() {
           <span>Welcome Calls</span>
           <b>{welcomeSummary.total}</b>
         </button>
+        <button
+          type="button"
+          className={mainTab === "sa" ? "active" : ""}
+          onClick={() => handleMainTabChange("sa")}
+        >
+          <FiPhone />
+          <span>SA Calls</span>
+          <b>{saSummary.total}</b>
+        </button>
       </div>
 
       {mainTab === "service" ? (
@@ -613,7 +786,7 @@ function FollowupDashboard() {
             </div>
           </div>
         </div>
-      ) : (
+      ) : mainTab === "welcome" ? (
         <div className="rd-fd-summary rd-fd-welcome-summary">
           <div className="rd-fd-stat total">
             <div className="rd-fd-stat-icon">
@@ -642,6 +815,48 @@ function FollowupDashboard() {
             <div className="rd-fd-stat-info">
               <span>Completed</span>
               <strong>{welcomeSummary.completed}</strong>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="rd-fd-summary rd-fd-welcome-summary">
+          <div className="rd-fd-stat total">
+            <div className="rd-fd-stat-icon">
+              <FiUsers />
+            </div>
+            <div className="rd-fd-stat-info">
+              <span>Total SA Calls</span>
+              <strong>{saSummary.total}</strong>
+            </div>
+          </div>
+
+          <div className="rd-fd-stat open">
+            <div className="rd-fd-stat-icon">
+              <FiFolder />
+            </div>
+            <div className="rd-fd-stat-info">
+              <span>Open / Due</span>
+              <strong>{saSummary.due}</strong>
+            </div>
+          </div>
+
+          <div className="rd-fd-stat complaint">
+            <div className="rd-fd-stat-icon">
+              <FiAlertCircle />
+            </div>
+            <div className="rd-fd-stat-info">
+              <span>Complaints</span>
+              <strong>{saSummary.complaints}</strong>
+            </div>
+          </div>
+
+          <div className="rd-fd-stat closed">
+            <div className="rd-fd-stat-icon">
+              <FiCheckCircle />
+            </div>
+            <div className="rd-fd-stat-info">
+              <span>Closed Calls</span>
+              <strong>{saSummary.completed}</strong>
             </div>
           </div>
         </div>
@@ -999,7 +1214,7 @@ function FollowupDashboard() {
             </div>
           </div>
         </div>
-      ) : (
+      ) : mainTab === "welcome" ? (
         <div className="rd-fd-workspace">
           <div className="rd-fd-navigation">
             <div className="rd-fd-view-tabs">
@@ -1301,6 +1516,325 @@ function FollowupDashboard() {
                   welcomePagination.totalPages === 0
                 }
                 onClick={() => setWelcomePage((p) => p + 1)}
+                aria-label="Next page"
+              >
+                <FiChevronRight />
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="rd-fd-workspace">
+          {/* SA VIEW NAVIGATION */}
+          <div className="rd-fd-navigation">
+            <div className="rd-fd-view-tabs">
+              <button
+                type="button"
+                className={saView === "due" ? "active open" : ""}
+                onClick={() => handleSAViewChange("due")}
+              >
+                <FiFolder />
+                <span>Open / Due</span>
+                <b>{saSummary.due}</b>
+              </button>
+
+              <button
+                type="button"
+                className={saView === "completed" ? "active closed" : ""}
+                onClick={() => handleSAViewChange("completed")}
+              >
+                <FiCheckCircle />
+                <span>Completed</span>
+                <b>{saSummary.completed}</b>
+              </button>
+            </div>
+
+            <div className="rd-fd-toolbar">
+              <div className="rd-fd-status-filters">
+                {saView === "due" ? (
+                  [
+                    { label: "All", value: "" },
+                    { label: "Complaint", value: "Complaint" },
+                    { label: "Follow-up", value: "Follow-up" },
+                  ].map((item) => (
+                    <button
+                      type="button"
+                      key={item.value || "all"}
+                      className={saStatusFilter === item.value ? "active" : ""}
+                      onClick={() => handleSAStatusChange(item.value)}
+                    >
+                      {item.label}
+                    </button>
+                  ))
+                ) : (
+                  <span className="rd-fd-closed-label">
+                    Showing Closed SA Calls
+                  </span>
+                )}
+              </div>
+
+              <div className="rd-fd-toolbar-right">
+                {canFilterTelecallers && (
+                  <select
+                    className="rd-fd-user-filter"
+                    value={updatedBy}
+                    onChange={(e) => {
+                      setUpdatedBy(e.target.value);
+                      setPage(1);
+                      setWelcomePage(1);
+                      setSAPage(1);
+                    }}
+                    aria-label="Filter SA Calls by telecaller"
+                  >
+                    <option value="">
+                      {isManager ? "All My Telecallers" : "All Users"}
+                    </option>
+
+                    {users.map((user) => (
+                      <option key={getUserId(user)} value={getUserId(user)}>
+                        {getUserDisplayName(user)}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                <div className="rd-fd-search">
+                  <FiSearch />
+
+                  <input
+                    type="text"
+                    placeholder="Search SA calls..."
+                    value={saSearch}
+                    onChange={(e) => setSASearch(e.target.value)}
+                  />
+
+                  {saSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setSASearch("")}
+                      title="Clear search"
+                    >
+                      <FiX />
+                    </button>
+                  )}
+                </div>
+
+                <div className="rd-fd-record-count">
+                  <strong>{filteredSAFollowups.length}</strong>
+                  <span>/ {saPagination.total}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* SA TABLE */}
+          <div className="rd-fd-table-container">
+            <table className="rd-fd-table rd-fd-welcome-table">
+              <thead>
+                <tr>
+                  <th className="number-col">#</th>
+                  <th>Chassis Number</th>
+
+                  <th className="rd-fd-followup-date-header">
+                    <div className="rd-fd-date-header-filter">
+                      <span>Contact Date</span>
+
+                      <input
+                        type="date"
+                        value={saContactDateFilter}
+                        onChange={(e) => {
+                          setSAContactDateFilter(e.target.value);
+                          setSAPage(1);
+                        }}
+                        aria-label="Filter SA Calls by contact date"
+                      />
+
+                      {saContactDateFilter && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSAContactDateFilter("");
+                            setSAPage(1);
+                          }}
+                          title="Clear contact date filter"
+                        >
+                          <FiX />
+                        </button>
+                      )}
+                    </div>
+                  </th>
+
+                  <th className="rd-fd-followup-date-header">
+                    <div className="rd-fd-date-header-filter">
+                      <span>Follow-up Date</span>
+
+                      <input
+                        type="date"
+                        value={saFollowupDateFilter}
+                        onChange={(e) => {
+                          setSAFollowupDateFilter(e.target.value);
+                          setSAPage(1);
+                        }}
+                        aria-label="Filter SA Calls by follow-up date"
+                      />
+
+                      {saFollowupDateFilter && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSAFollowupDateFilter("");
+                            setSAPage(1);
+                          }}
+                          title="Clear follow-up date filter"
+                        >
+                          <FiX />
+                        </button>
+                      )}
+                    </div>
+                  </th>
+
+                  <th>Called By</th>
+                  <th>SA Status</th>
+                  <th>SA Substatus</th>
+                  <th>SA Call Status</th>
+                  <th>SA Remarks</th>
+                  <th>Contact</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {saLoading ? (
+                  <tr>
+                    <td colSpan={10} className="rd-fd-empty">
+                      <FiRefreshCw className="rd-fd-spin" />
+                      Loading SA Calls...
+                    </td>
+                  </tr>
+                ) : filteredSAFollowups.length === 0 ? (
+                  <tr>
+                    <td colSpan={10} className="rd-fd-empty">
+                      <FiFolder />
+                      No {saView === "due" ? "open" : "completed"} SA Calls
+                      found.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredSAFollowups.map((item, index) => (
+                    <tr key={item.id}>
+                      <td className="number-col">
+                        {(saPage - 1) * PAGE_LIMIT + index + 1}
+                      </td>
+
+                      <td>
+                        <button
+                          type="button"
+                          className="rd-fd-chassis"
+                          onClick={() =>
+                            setSelectedChassis(item.chassis_number)
+                          }
+                          title="View chassis details"
+                        >
+                          {item.chassis_number || "—"}
+                        </button>
+                      </td>
+
+                      <td className="date-cell">
+                        {formatDate(item.contact_date)}
+                      </td>
+
+                      <td className="date-cell">
+                        {formatDate(item.followup_date)}
+                      </td>
+
+                      <td>
+                        <span className="rd-kit-followups-called-by">
+                          {item.updated_by_name || "—"}
+                          {item.updated_by_branch_short
+                            ? ` (${item.updated_by_branch_short})`
+                            : item.updated_by_branch_name
+                              ? ` (${item.updated_by_branch_name})`
+                              : ""}
+                        </span>
+                      </td>
+
+                      <td>
+                        <div className="rd-fd-case-status">
+                          <strong>{item.status_name || "Not set"}</strong>
+                        </div>
+                      </td>
+
+                      <td>
+                        <div className="rd-fd-case-status">
+                          <small>{item.substatus_name || "—"}</small>
+                        </div>
+                      </td>
+
+                      <td>
+                        <span
+                          className={`rd-fd-call-status ${getStatusClass(
+                            item.call_status,
+                          )}`}
+                        >
+                          {item.call_status || "Not set"}
+                        </span>
+                      </td>
+
+                      <td className="voice-cell">
+                        <span title={item.sa_remarks || ""}>
+                          {item.sa_remarks || "—"}
+                        </span>
+                      </td>
+
+                      <td>
+                        {item.phone_number ? (
+                          <a
+                            className="rd-fd-phone"
+                            href={`tel:${item.phone_number}`}
+                          >
+                            <FiPhone />
+                            {item.phone_number}
+                          </a>
+                        ) : (
+                          <span className="rd-fd-muted">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* SA PAGINATION */}
+          <div className="rd-fd-footer">
+            <span>
+              Showing {filteredSAFollowups.length} of {saPagination.total}{" "}
+              records
+            </span>
+
+            <div className="rd-fd-pagination">
+              <button
+                type="button"
+                disabled={saPage <= 1 || saLoading}
+                onClick={() => setSAPage((p) => p - 1)}
+                aria-label="Previous page"
+              >
+                <FiChevronLeft />
+              </button>
+
+              <span>
+                Page {saPagination.page || saPage} of{" "}
+                {saPagination.totalPages || 1}
+              </span>
+
+              <button
+                type="button"
+                disabled={
+                  saPage >= saPagination.totalPages ||
+                  saLoading ||
+                  saPagination.totalPages === 0
+                }
+                onClick={() => setSAPage((p) => p + 1)}
                 aria-label="Next page"
               >
                 <FiChevronRight />

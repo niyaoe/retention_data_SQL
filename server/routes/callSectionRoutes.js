@@ -16,7 +16,7 @@ const {
 
     getFollowupSummary,
     getFollowups,
-    getManagerTelecallers, 
+    getManagerTelecallers,
 
 
     getWelcomeStatuses,
@@ -32,11 +32,27 @@ const {
     getWelcomeFollowupSummary,
     getWelcomeFollowups,
 
+    getSAFollowupSummary,
+    getSAFollowups,
+
 } = require("../controllers/callSectionController");
 
 const {
     getTelecallerDashboard,
 } = require("../controllers/telecallerDashboardController");
+
+
+const {
+    getSAStatuses,
+    getSASubstatuses,
+    getAdminSAStatuses,
+    createSAStatus,
+    updateSAStatus,
+    createSASubstatus,
+    updateSASubstatus,
+    getSACall,
+    saveSACall,
+} = require("../controllers/saCallController");
 
 
 
@@ -182,6 +198,78 @@ router.put(
     authorize("admin", "user"),
     saveWelcomeCall
 );
+
+// SA CALL STATUS MANAGEMENT
+router.get("/sa/statuses", protect, getSAStatuses);
+
+router.get(
+    "/sa/statuses/:id/substatuses",
+    protect,
+    getSASubstatuses
+);
+
+router.get(
+    "/sa/admin/statuses",
+    protect,
+    authorize("admin"),
+    getAdminSAStatuses
+);
+
+router.post(
+    "/sa/statuses",
+    protect,
+    authorize("admin"),
+    createSAStatus
+);
+
+router.put(
+    "/sa/statuses/:id",
+    protect,
+    authorize("admin"),
+    updateSAStatus
+);
+
+router.post(
+    "/sa/substatuses",
+    protect,
+    authorize("admin"),
+    createSASubstatus
+);
+
+router.put(
+    "/sa/substatuses/:id",
+    protect,
+    authorize("admin"),
+    updateSASubstatus
+);
+
+// SA CALL RECORD
+
+router.get(
+    "/sa/followups/summary",
+    protect,
+    getSAFollowupSummary
+);
+
+router.get(
+    "/sa/followups",
+    protect,
+    getSAFollowups
+);
+
+router.get("/sa/:chassisNumber", protect, getSACall);
+
+
+router.put(
+    "/sa/:chassisNumber",
+    protect,
+    authorize("admin", "user"),
+    saveSACall
+);
+
+
+
+
 
 
 

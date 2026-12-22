@@ -1197,6 +1197,8 @@ DATE_FORMAT(new_rsa_end_date, '%Y-%m-%d') AS new_rsa_end_date,
 
                 old_d1_remarks,
                 new_d1_remarks,
+                old_sa_remarks,
+                new_sa_remarks,
 
                 changed_fields,
                 updated_by,
@@ -3238,6 +3240,398 @@ const getWelcomeFollowups = async (req, res) => {
 };
 
 
+// ======================================================
+// SA CALL FOLLOW-UP DASHBOARD
+// ======================================================
+
+// Build role-based access conditions for SA Calls.
+const getSAAccessConditions = async (req) => {
+    const where = [];
+    const params = [];
+
+    const isAdmin = req.user.role === "admin";
+    const isManager = req.user.role === "manager";
+
+    if (isAdmin && req.query.updatedBy) {
+        const userId = Number(req.query.updatedBy);
+
+        if (!Number.isInteger(userId) || userId <= 0) {
+            throw new Error("INVALID_USER_ID");
+        }
+
+        where.push(`
+            EXISTS (
+                SELECT 1
+                FROM chassis_call_case_users cu
+                WHERE cu.case_id = sa.case_id
+                  AND cu.user_id = ?
+            )
+        `);
+
+        params.push(userId);
+    }
+
+    if (isManager) {
+        const branchIds = await getManagerBranchIds(req.user.id);
+
+        if (!branchIds.length) {
+            return {
+                where: ["1 = 0"],
+                params: [],
+            };
+        }
+
+        const selectedUserId = req.query.updatedBy
+            ? Number(req.query.updatedBy)
+            : null;
+
+        if (
+            selectedUserId !== null &&
+            (!Number.isInteger(selectedUserId) || selectedUserId <= 0)
+        ) {
+            throw new Error("INVALID_USER_ID");
+        }
+
+        const placeholders = branchIds.map(() => "?").join(",");
+
+        if (selectedUserId !== null) {
+            const [validUsers] = await pool.query(
+                `
+                SELECT id
+                FROM users
+                WHERE id = ?
+                  AND role = 'user'
+                  AND is_active = 1
+                  AND branch_id IN (${placeholders})
+                LIMIT 1
+                `,
+                [selectedUserId, ...branchIds]
+            );
+
+            if (!validUsers.length) {
+                throw new Error("INVALID_TELECALLER_ACCESS");
+            }
+        }
+
+        const selectedFilter = selectedUserId !== null
+            ? "AND cu.user_id = ?"
+            : "";
+
+        where.push(`
+            EXISTS (
+                SELECT 1
+                FROM chassis_call_case_users cu
+                INNER JOIN users handled_user
+                    ON handled_user.id = cu.user_id
+                WHERE cu.case_id = sa.case_id
+                  AND handled_user.role = 'user'
+                  AND handled_user.is_active = 1
+                  AND handled_user.branch_id IN (${placeholders})
+                  ${selectedFilter}
+            )
+        `);
+
+        params.push(...branchIds);
+
+        if (selectedUserId !== null) {
+            params.push(selectedUserId);
+        }
+    } else if (!isAdmin) {
+        where.push(`
+            EXISTS (
+                SELECT 1
+                FROM chassis_call_case_users cu
+                WHERE cu.case_id = sa.case_id
+                  AND cu.user_id = ?
+            )
+        `);
+
+        params.push(Number(req.user.id));
+    }
+
+    return { where, params };
+};
+
+
+// GET SA CALL SUMMARY
+const getSAFollowupSummary = async (req, res) => {
+    try {
+        const { where, params } =
+            await getSAAccessConditions(req);
+
+        const whereSQL = where.length
+            ? `WHERE ${where.join(" AND ")}`
+            : "";
+
+        const [rows] = await pool.query(
+            `
+            SELECT
+                COUNT(*) AS total,
+
+                COALESCE(
+                    SUM(
+                        sa.call_status IN ('Complaint', 'Follow-up')
+                    ), 0
+                ) AS due,
+
+                COALESCE(
+                    SUM(sa.call_status = 'Closed'), 0
+                ) AS completed,
+
+                COALESCE(
+                    SUM(sa.call_status = 'Complaint'), 0
+                ) AS complaints,
+
+                COALESCE(
+                    SUM(sa.call_status = 'Follow-up'), 0
+                ) AS followups
+
+            FROM chassis_sa_calls sa
+            ${whereSQL}
+            `,
+            params
+        );
+
+        const summary = rows[0];
+
+        return res.json({
+            success: true,
+            summary: {
+                total: Number(summary.total),
+                due: Number(summary.due),
+                completed: Number(summary.completed),
+                complaints: Number(summary.complaints),
+                followups: Number(summary.followups),
+            },
+        });
+
+    } catch (error) {
+        console.error("SA follow-up summary error:", error);
+
+        const status =
+            error.message === "INVALID_USER_ID" ? 400 :
+                error.message === "INVALID_TELECALLER_ACCESS" ? 403 : 500;
+
+        return res.status(status).json({
+            success: false,
+            message:
+                status === 400 ? "Invalid user ID" :
+                    status === 403 ? "You cannot access this telecaller" :
+                        "Unable to load SA Call summary",
+        });
+    }
+};
+
+
+// GET SA CALL FOLLOW-UP RECORDS
+const getSAFollowups = async (req, res) => {
+    try {
+        const page = Math.max(
+            1,
+            parseInt(req.query.page, 10) || 1
+        );
+
+        const limit = Math.min(
+            100,
+            Math.max(1, parseInt(req.query.limit, 10) || 25)
+        );
+
+        const offset = (page - 1) * limit;
+
+        const view = req.query.view || "due";
+        const status = req.query.status || "";
+
+        if (!["due", "completed", "all"].includes(view)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid SA Call dashboard view",
+            });
+        }
+
+        const allowedStatuses = [
+            "Closed",
+            "Complaint",
+            "Follow-up",
+        ];
+
+        if (status && !allowedStatuses.includes(status)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid SA Call status",
+            });
+        }
+
+        if (
+            (view === "due" && status === "Closed") ||
+            (view === "completed" && status && status !== "Closed")
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "SA Call status does not match dashboard view",
+            });
+        }
+
+        const { where, params } =
+            await getSAAccessConditions(req);
+
+        if (view === "due") {
+            where.push(
+                "sa.call_status IN ('Complaint', 'Follow-up')"
+            );
+        } else if (view === "completed") {
+            where.push("sa.call_status = 'Closed'");
+        }
+
+        if (status) {
+            where.push("sa.call_status = ?");
+            params.push(status);
+        }
+
+        const followupDate = req.query.followupDate || null;
+        const contactDate = req.query.contactDate || null;
+
+        if (followupDate) {
+            if (!isValidDateOnly(followupDate)) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid follow-up date",
+                });
+            }
+
+            where.push("sa.followup_date = ?");
+            params.push(followupDate);
+        }
+
+        if (contactDate) {
+            if (!isValidDateOnly(contactDate)) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid contact date",
+                });
+            }
+
+            where.push("sa.contact_date = ?");
+            params.push(contactDate);
+        }
+
+        const whereSQL = where.length
+            ? `WHERE ${where.join(" AND ")}`
+            : "";
+
+        const [followups] = await pool.query(
+            `
+            SELECT
+                sa.id,
+                sa.case_id,
+                sa.chassis_number,
+                sa.status_id,
+                sa.substatus_id,
+
+                s.status_name,
+                ss.substatus_name,
+
+                sa.call_status,
+
+                DATE_FORMAT(
+                    sa.contact_date, '%Y-%m-%d'
+                ) AS contact_date,
+
+                DATE_FORMAT(
+                    sa.followup_date, '%Y-%m-%d'
+                ) AS followup_date,
+
+                sa.phone_number,
+                sa.pincode,
+                sa.sa_remarks,
+
+                sa.updated_by,
+                sa.updated_by_name,
+
+                ub.branch_name AS updated_by_branch_name,
+                ub.branch_short AS updated_by_branch_short,
+
+                sa.updated_at
+
+            FROM chassis_sa_calls sa
+
+            LEFT JOIN sa_call_statuses s
+                ON s.id = sa.status_id
+
+            LEFT JOIN sa_call_substatuses ss
+                ON ss.id = sa.substatus_id
+
+            LEFT JOIN users updated_user
+                ON updated_user.id = CAST(
+                    sa.updated_by AS UNSIGNED
+                )
+
+            LEFT JOIN branch_master ub
+                ON ub.id = updated_user.branch_id
+
+            ${whereSQL}
+
+            ORDER BY
+                CASE
+                    WHEN sa.call_status IN ('Complaint', 'Follow-up')
+                    THEN sa.followup_date IS NULL
+                    ELSE 0
+                END ASC,
+
+                CASE
+                    WHEN sa.call_status IN ('Complaint', 'Follow-up')
+                    THEN sa.followup_date
+                    ELSE NULL
+                END ASC,
+
+                sa.updated_at DESC,
+                sa.id DESC
+
+            LIMIT ? OFFSET ?
+            `,
+            [...params, limit, offset]
+        );
+
+        const [countRows] = await pool.query(
+            `
+            SELECT COUNT(*) AS total
+            FROM chassis_sa_calls sa
+            ${whereSQL}
+            `,
+            params
+        );
+
+        const total = Number(countRows[0].total);
+
+        return res.json({
+            success: true,
+            followups,
+            pagination: {
+                page,
+                limit,
+                total,
+                totalPages: Math.ceil(total / limit),
+            },
+        });
+
+    } catch (error) {
+        console.error("Get SA follow-ups error:", error);
+
+        const status =
+            error.message === "INVALID_USER_ID" ? 400 :
+                error.message === "INVALID_TELECALLER_ACCESS" ? 403 : 500;
+
+        return res.status(status).json({
+            success: false,
+            message:
+                status === 400 ? "Invalid user ID" :
+                    status === 403 ? "You cannot access this telecaller" :
+                        "Unable to load SA Call follow-ups",
+        });
+    }
+};
+
+
+
 
 
 
@@ -3271,5 +3665,8 @@ module.exports = {
 
     getWelcomeFollowupSummary,
     getWelcomeFollowups,
+
+    getSAFollowupSummary,
+    getSAFollowups,
 
 };
