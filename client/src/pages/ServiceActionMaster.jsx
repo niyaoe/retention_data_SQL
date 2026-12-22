@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState } from "react";
 import {
   FiRefreshCw,
@@ -25,6 +24,10 @@ function ServiceActionMaster() {
   const [search, setSearch] = useState("");
   const [complaintCode, setComplaintCode] = useState("");
   const [complaintDescription, setComplaintDescription] = useState("");
+  const [locationName, setLocationName] = useState("");
+  const [subSegment, setSubSegment] = useState("");
+  const [locationOptions, setLocationOptions] = useState([]);
+  const [subSegmentOptions, setSubSegmentOptions] = useState([]);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -37,7 +40,9 @@ function ServiceActionMaster() {
     page = 1,
     searchValue = search,
     codeValue = complaintCode,
-    descriptionValue = complaintDescription
+    descriptionValue = complaintDescription,
+    locationValue = locationName,
+    subSegmentValue = subSegment,
   ) => {
     const currentRequest = ++requestId.current;
 
@@ -52,6 +57,8 @@ function ServiceActionMaster() {
           search: searchValue.trim(),
           complaintCode: codeValue.trim(),
           complaintDescription: descriptionValue.trim(),
+          locationName: locationValue.trim(),
+          subSegment: subSegmentValue.trim(),
         },
       });
 
@@ -65,14 +72,14 @@ function ServiceActionMaster() {
           page: 1,
           limit: 25,
           totalPages: 0,
-        }
+        },
       );
     } catch (err) {
       if (currentRequest !== requestId.current) return;
 
       setError(
         err.response?.data?.message ||
-          "Unable to load Service Action Master records"
+          "Unable to load Service Action Master records",
       );
     } finally {
       if (currentRequest === requestId.current) {
@@ -83,9 +90,23 @@ function ServiceActionMaster() {
 
   // Initial load.
   useEffect(() => {
-    fetchRecords(1, "", "", "");
+    fetchRecords(1, "", "", "", "", "");
   }, []);
 
+  useEffect(() => {
+    const fetchFilterOptions = async () => {
+      try {
+        const response = await api.get("/service-action/master/filters");
+
+        setLocationOptions(response.data.locations || []);
+        setSubSegmentOptions(response.data.subSegments || []);
+      } catch (error) {
+        console.error("Failed to load filter options:", error);
+      }
+    };
+
+    fetchFilterOptions();
+  }, []);
   // Debounced header filters.
   useEffect(() => {
     if (!filterInitialized.current) {
@@ -94,11 +115,18 @@ function ServiceActionMaster() {
     }
 
     const timer = setTimeout(() => {
-      fetchRecords(1, search, complaintCode, complaintDescription);
+      fetchRecords(
+        1,
+        search,
+        complaintCode,
+        complaintDescription,
+        locationName,
+        subSegment,
+      );
     }, 350);
 
     return () => clearTimeout(timer);
-  }, [complaintCode, complaintDescription]);
+  }, [complaintCode, complaintDescription, locationName, subSegment]);
 
   const handleSearch = (event) => {
     event.preventDefault();
@@ -108,8 +136,9 @@ function ServiceActionMaster() {
   const clearComplaintFilters = () => {
     setComplaintCode("");
     setComplaintDescription("");
+    setLocationName("");
+    setSubSegment("");
   };
-
   const formatDate = (value) => {
     if (!value) return "—";
 
@@ -130,14 +159,15 @@ function ServiceActionMaster() {
   const pageLimit = Number(pagination.limit || 25);
   const totalPages = Number(pagination.totalPages || 0);
 
-  const startRecord = total
-    ? (currentPage - 1) * pageLimit + 1
-    : 0;
+  const startRecord = total ? (currentPage - 1) * pageLimit + 1 : 0;
 
   const endRecord = Math.min(currentPage * pageLimit, total);
 
   const hasComplaintFilters =
-    complaintCode.trim() || complaintDescription.trim();
+    complaintCode.trim() ||
+    complaintDescription.trim() ||
+    locationName.trim() ||
+    subSegment.trim();
 
   return (
     <section className="rd-kit-service-action-master">
@@ -149,9 +179,7 @@ function ServiceActionMaster() {
 
           <h2>Service Action Master</h2>
 
-          <p>
-            Unique chassis with all linked complaint codes and descriptions
-          </p>
+          <p>Unique chassis with all linked complaint codes and descriptions</p>
         </div>
 
         <div className="rd-kit-service-action-master-tools">
@@ -184,16 +212,14 @@ function ServiceActionMaster() {
                 currentPage,
                 search,
                 complaintCode,
-                complaintDescription
+                complaintDescription,
               )
             }
             disabled={loading}
             title="Refresh"
           >
             <FiRefreshCw
-              className={
-                loading ? "rd-kit-service-action-master-spin" : ""
-              }
+              className={loading ? "rd-kit-service-action-master-spin" : ""}
             />
             Refresh
           </button>
@@ -217,7 +243,7 @@ function ServiceActionMaster() {
                   currentPage,
                   search,
                   complaintCode,
-                  complaintDescription
+                  complaintDescription,
                 )
               }
             >
@@ -229,9 +255,7 @@ function ServiceActionMaster() {
             <table className="rd-kit-service-action-master-table">
               <thead>
                 <tr>
-                  <th className="sam-chassis-col">
-                    Chassis Number
-                  </th>
+                  <th className="sam-chassis-col">Chassis Number</th>
 
                   <th className="sam-complaints-col">
                     <div className="sam-complaint-header">
@@ -283,8 +307,44 @@ function ServiceActionMaster() {
                     </div>
                   </th>
 
-                  <th>Location Name</th>
+                  <th>
+                    <div className="sam-master-filter">
+                      <span>Location Name</span>
+
+                      <select
+                        value={locationName}
+                        onChange={(e) => setLocationName(e.target.value)}
+                      >
+                        <option value="">All Locations</option>
+                        {locationOptions.map((location) => (
+                          <option key={location} value={location}>
+                            {location}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </th>
+
                   <th>Model Name</th>
+
+                  <th>
+                    <div className="sam-master-filter">
+                      <span>Subsegment</span>
+
+                      <select
+                        value={subSegment}
+                        onChange={(e) => setSubSegment(e.target.value)}
+                      >
+                        <option value="">All Subsegments</option>
+                        {subSegmentOptions.map((segment) => (
+                          <option key={segment} value={segment}>
+                            {segment}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </th>
+
                   <th>Segment</th>
                   <th>Release Date</th>
                 </tr>
@@ -298,9 +358,7 @@ function ServiceActionMaster() {
                         <button
                           type="button"
                           className="sam-chassis sam-chassis-clickable"
-                          onClick={() =>
-                            setSelectedChassis(record.chassis)
-                          }
+                          onClick={() => setSelectedChassis(record.chassis)}
                           title="View chassis details"
                         >
                           {record.chassis}
@@ -330,9 +388,7 @@ function ServiceActionMaster() {
                             ))}
                           </div>
                         ) : (
-                          <span className="sam-empty">
-                            No complaints
-                          </span>
+                          <span className="sam-empty">No complaints</span>
                         )}
                       </td>
 
@@ -342,6 +398,10 @@ function ServiceActionMaster() {
 
                       <td title={record.model_name || ""}>
                         {record.model_name || "—"}
+                      </td>
+
+                      <td title={record.sub_segment || ""}>
+                        {record.sub_segment || "—"}
                       </td>
 
                       <td>{record.segment || "—"}</td>
@@ -354,7 +414,7 @@ function ServiceActionMaster() {
                 ) : (
                   <tr>
                     <td
-                      colSpan={6}
+                      colSpan={7}
                       className="rd-kit-service-action-master-empty"
                     >
                       <FiLayers />
@@ -371,8 +431,8 @@ function ServiceActionMaster() {
       <div className="rd-kit-service-action-master-pagination">
         <span>
           Showing {startRecord.toLocaleString("en-IN")}–
-          {endRecord.toLocaleString("en-IN")} of{" "}
-          {total.toLocaleString("en-IN")} unique chassis
+          {endRecord.toLocaleString("en-IN")} of {total.toLocaleString("en-IN")}{" "}
+          unique chassis
         </span>
 
         <div className="rd-kit-service-action-master-pagination-buttons">
@@ -384,7 +444,7 @@ function ServiceActionMaster() {
                 currentPage - 1,
                 search,
                 complaintCode,
-                complaintDescription
+                complaintDescription,
               )
             }
           >
@@ -400,7 +460,7 @@ function ServiceActionMaster() {
                 currentPage + 1,
                 search,
                 complaintCode,
-                complaintDescription
+                complaintDescription,
               )
             }
           >

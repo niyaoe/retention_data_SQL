@@ -11,6 +11,7 @@ const {
 
 const {
   getServiceActionMaster,
+  getServiceActionMasterFilters
 } = require("../controllers/serviceActionMasterController");
 
 
@@ -35,7 +36,9 @@ const upload = multer({
 
 router.get("/", protect, getServiceAction);
 
+
 router.get("/master", protect, getServiceActionMaster);
+router.get("/master/filters", protect, getServiceActionMasterFilters);
 
 router.post(
     "/import",

@@ -87,6 +87,7 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
     statusId: "",
     substatusId: "",
     followupDate: "",
+    bookingDate: "",
     phoneNumber: "",
     pincode: "",
     callStatus: "",
@@ -225,6 +226,7 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
           statusId: "",
           substatusId: "",
           followupDate: "",
+          bookingDate: "",
           phoneNumber: "",
           pincode: "",
           callStatus: "",
@@ -344,6 +346,7 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
             statusId: selectedSAStatus,
             substatusId: String(currentSA.substatus_id || ""),
             followupDate: currentSA.followup_date || "",
+            bookingDate: currentSA.booking_date || "",
             phoneNumber: currentSA.phone_number || "",
             pincode: currentSA.pincode || "",
             callStatus: currentSA.call_status || "",
@@ -710,6 +713,7 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
         substatusId: saForm.substatusId || null,
         contactDate: saForm.contactDate || null,
         followupDate: saForm.followupDate || null,
+        bookingDate: saForm.bookingDate || null,
       });
       const [saResponse, historyResponse] = await Promise.all([
         api.get(`/call-section/sa/${encodedChassis}`),
@@ -1296,6 +1300,20 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
                               value={saForm.followupDate}
                               onChange={handleSAChange}
                               required={saForm.callStatus === "Follow-up"}
+                            />
+                          </div>
+
+                          <div className="rd-k44-field">
+                            <label htmlFor="rdSABookingDate">
+                              Booking Date
+                            </label>
+
+                            <input
+                              id="rdSABookingDate"
+                              type="date"
+                              name="bookingDate"
+                              value={saForm.bookingDate}
+                              onChange={handleSAChange}
                             />
                           </div>
                           <div className="rd-k44-field">
