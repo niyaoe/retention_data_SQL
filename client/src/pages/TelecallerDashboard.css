@@ -818,3 +818,88 @@
     gap: 2px;
   }
 }
+
+
+
+/* ==========================================
+   THREE SEPARATE CALL TYPE TABLES
+========================================== */
+
+.rd-kit-telecaller-status-page {
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.rd-kit-telecaller-status-page .rd-ts-tables-list {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: visible;
+}
+
+.rd-kit-telecaller-status-page .rd-ts-tables-list .rd-ts-workspace {
+  flex: 0 0 auto;
+  width: 100%;
+  min-height: 220px;
+  max-height: 390px;
+  overflow: hidden;
+}
+
+.rd-kit-telecaller-status-page .rd-ts-tables-list .rd-ts-workspace-header {
+  min-height: 40px;
+}
+
+.rd-kit-telecaller-status-page .rd-ts-tables-list .rd-ts-table-container {
+  min-height: 150px;
+  overflow: auto;
+}
+
+.rd-kit-telecaller-status-page .rd-ts-tables-list .rd-ts-footer {
+  min-height: 32px;
+}
+
+/* Individual table title */
+
+.rd-kit-telecaller-status-page
+.rd-ts-tables-list
+.rd-ts-workspace-title strong {
+  color: #333;
+  font-size: 11px;
+}
+
+/* Keep table headings visible while scrolling */
+
+.rd-kit-telecaller-status-page
+.rd-ts-tables-list
+.rd-ts-table th {
+  position: sticky;
+  top: 0;
+}
+
+.rd-kit-telecaller-status-page
+.rd-ts-tables-list
+.rd-ts-table .rd-ts-substatus-heading {
+  top: 37px;
+}
+
+/* Mobile */
+
+@media (max-width: 700px) {
+  .rd-kit-telecaller-status-page {
+    overflow-y: auto;
+  }
+
+  .rd-kit-telecaller-status-page .rd-ts-tables-list {
+    overflow: visible;
+  }
+
+  .rd-kit-telecaller-status-page
+  .rd-ts-tables-list
+  .rd-ts-workspace {
+    min-height: 230px;
+    max-height: 350px;
+  }
+}

@@ -242,141 +242,145 @@ const getTelecallerCallsSummary = async (req, res) => {
             queryParams.push(...branchIds);
         }
 
+
+
         const sql = `
-            SELECT
-                u.id AS user_id,
-                u.full_name AS telecaller,
-                u.username,
+    SELECT
+        u.id AS user_id,
+        u.full_name AS telecaller,
+        u.username,
+        u.branch_id,
+        b.branch_name,
+        b.branch_short,
 
-                u.branch_id,
-                b.branch_name,
-                b.branch_short,
+        /* First-ever qualifying call */
+        COALESCE(
+            SUM(
+                CASE
+                    WHEN h.updated_at >= ?
+                     AND h.updated_at < DATE_ADD(?, INTERVAL 1 DAY)
 
-                COUNT(h.id) AS total_calls,
+                     AND NOT EXISTS (
+                         SELECT 1
+                         FROM chassis_call_history old_h
+                         WHERE old_h.case_id = h.case_id
+                           AND CAST(old_h.updated_by AS UNSIGNED) = u.id
 
-                /* First-ever qualifying call for this telecaller/case */
-                COALESCE(
-                    SUM(
-                        CASE
-                            WHEN h.updated_at >= ?
-                             AND h.updated_at < DATE_ADD(?, INTERVAL 1 DAY)
+                           AND (
+                               old_h.updated_at < h.updated_at
+                               OR (
+                                   old_h.updated_at = h.updated_at
+                                   AND old_h.id < h.id
+                               )
+                           )
 
-                             AND NOT EXISTS (
-                                 SELECT 1
-                                 FROM chassis_call_history old_h
-                                 WHERE old_h.case_id = h.case_id
-                                   AND CAST(old_h.updated_by AS UNSIGNED) = u.id
+                           AND old_h.new_contact_date IS NOT NULL
 
-                                   AND (
-                                       old_h.updated_at < h.updated_at
-                                       OR (
-                                           old_h.updated_at = h.updated_at
-                                           AND old_h.id < h.id
-                                       )
-                                   )
+                           AND (
+                               JSON_CONTAINS(old_h.changed_fields, '"status"')
+                               OR JSON_CONTAINS(old_h.changed_fields, '"substatus"')
+                               OR JSON_CONTAINS(old_h.changed_fields, '"callStatus"')
+                               OR JSON_CONTAINS(old_h.changed_fields, '"contactDate"')
+                           )
 
-                                   AND old_h.new_contact_date IS NOT NULL
+                           AND COALESCE(old_h.new_status, '') <> 'Call Not Connected'
+                     )
+                    THEN 1
+                    ELSE 0
+                END
+            ),
+            0
+        ) AS selected_fresh_calls,
 
-                                   AND (
-                                       JSON_CONTAINS(
-                                           old_h.changed_fields,
-                                           '"status"'
-                                       )
-                                       OR JSON_CONTAINS(
-                                           old_h.changed_fields,
-                                           '"substatus"'
-                                       )
-                                       OR JSON_CONTAINS(
-                                           old_h.changed_fields,
-                                           '"callStatus"'
-                                       )
-                                       OR JSON_CONTAINS(
-                                           old_h.changed_fields,
-                                           '"contactDate"'
-                                       )
-                                   )
+        /* Total qualifying activities */
+        COALESCE(
+            SUM(
+                CASE
+                    WHEN h.updated_at >= ?
+                     AND h.updated_at < DATE_ADD(?, INTERVAL 1 DAY)
+                    THEN 1
+                    ELSE 0
+                END
+            ),
+            0
+        ) AS selected_total_calls,
 
-                                   AND COALESCE(
-                                       old_h.new_status,
-                                       ''
-                                   ) <> 'Call Not Connected'
-                             )
+        COALESCE(MAX(tc.service_calls), 0) AS service_calls,
+        COALESCE(MAX(tc.welcome_calls), 0) AS welcome_calls,
+        COALESCE(MAX(tc.sa_calls), 0) AS sa_calls
 
-                            THEN 1
-                            ELSE 0
-                        END
-                    ),
-                    0
-                ) AS selected_fresh_calls,
+    FROM users u
 
-                /* All qualifying activities during selected period */
-                COALESCE(
-                    SUM(
-                        CASE
-                            WHEN h.updated_at >= ?
-                             AND h.updated_at < DATE_ADD(?, INTERVAL 1 DAY)
-                            THEN 1
-                            ELSE 0
-                        END
-                    ),
-                    0
-                ) AS selected_total_calls
+    LEFT JOIN branch_master b
+        ON b.id = u.branch_id
 
-            FROM users u
+    /* Existing qualifying call activities */
+    LEFT JOIN chassis_call_history h
+        ON u.id = CAST(h.updated_by AS UNSIGNED)
 
-            LEFT JOIN branch_master b
-                ON b.id = u.branch_id
+        AND h.new_contact_date IS NOT NULL
 
-            LEFT JOIN chassis_call_history h
-                ON u.id = CAST(h.updated_by AS UNSIGNED)
+        AND (
+            JSON_CONTAINS(h.changed_fields, '"status"')
+            OR JSON_CONTAINS(h.changed_fields, '"substatus"')
+            OR JSON_CONTAINS(h.changed_fields, '"callStatus"')
+            OR JSON_CONTAINS(h.changed_fields, '"contactDate"')
+        )
 
-                AND h.new_contact_date IS NOT NULL
+        AND COALESCE(h.new_status, '') <> 'Call Not Connected'
 
-                AND (
-                    JSON_CONTAINS(
-                        h.changed_fields,
-                        '"status"'
-                    )
-                    OR JSON_CONTAINS(
-                        h.changed_fields,
-                        '"substatus"'
-                    )
-                    OR JSON_CONTAINS(
-                        h.changed_fields,
-                        '"callStatus"'
-                    )
-                    OR JSON_CONTAINS(
-                        h.changed_fields,
-                        '"contactDate"'
-                    )
-                )
+    /* Independently aggregated call types */
+    LEFT JOIN (
+        SELECT
+            CAST(updated_by AS UNSIGNED) AS user_id,
 
-                AND COALESCE(
-                    h.new_status,
-                    ''
-                ) <> 'Call Not Connected'
+            SUM(CASE
+                WHEN call_type = 'SERVICE' THEN 1 ELSE 0
+            END) AS service_calls,
 
-            WHERE ${conditions.join(" AND ")}
+            SUM(CASE
+                WHEN call_type = 'WELCOME' THEN 1 ELSE 0
+            END) AS welcome_calls,
 
-            GROUP BY
-                u.id,
-                u.full_name,
-                u.username,
-                u.branch_id,
-                b.branch_name,
-                b.branch_short
+            SUM(CASE
+                WHEN call_type = 'SA' THEN 1 ELSE 0
+            END) AS sa_calls
 
-            ORDER BY
-                total_calls DESC,
-                u.full_name ASC
-        `;
+        FROM chassis_call_history
+
+        WHERE updated_at >= ?
+          AND updated_at < DATE_ADD(?, INTERVAL 1 DAY)
+
+        GROUP BY CAST(updated_by AS UNSIGNED)
+    ) tc ON tc.user_id = u.id
+
+    WHERE ${conditions.join(" AND ")}
+
+    GROUP BY
+        u.id,
+        u.full_name,
+        u.username,
+        u.branch_id,
+        b.branch_name,
+        b.branch_short
+
+    ORDER BY
+        selected_total_calls DESC,
+        u.full_name ASC
+`;
+
 
         // Date placeholders occur in SELECT before WHERE placeholders.
         const sqlParams = [
             fromDate,
             toDate,
+
             fromDate,
             toDate,
+
+            fromDate,
+            toDate,
+
             ...queryParams,
         ];
 
@@ -400,8 +404,11 @@ const getTelecallerCallsSummary = async (req, res) => {
             selectedTotalCalls:
                 Number(row.selected_total_calls) || 0,
 
-            totalCalls:
-                Number(row.total_calls) || 0,
+
+
+            serviceCalls: Number(row.service_calls) || 0,
+            welcomeCalls: Number(row.welcome_calls) || 0,
+            saCalls: Number(row.sa_calls) || 0,
         }));
 
         // Calculate grand totals
@@ -409,14 +416,19 @@ const getTelecallerCallsSummary = async (req, res) => {
             (acc, user) => {
                 acc.selectedFreshCalls += user.selectedFreshCalls;
                 acc.selectedTotalCalls += user.selectedTotalCalls;
-                acc.totalCalls += user.totalCalls;
+
+                acc.serviceCalls += user.serviceCalls;
+                acc.welcomeCalls += user.welcomeCalls;
+                acc.saCalls += user.saCalls;
 
                 return acc;
             },
             {
                 selectedFreshCalls: 0,
                 selectedTotalCalls: 0,
-                totalCalls: 0,
+                serviceCalls: 0,
+                welcomeCalls: 0,
+                saCalls: 0,
             }
         );
 

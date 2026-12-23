@@ -26,9 +26,7 @@ const parseIdList = (value) => {
 };
 
 const isValidDate = (value) => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) {
-        return false;
-    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) return false;
 
     const [year, month, day] = value.split("-").map(Number);
     const date = new Date(Date.UTC(year, month - 1, day));
@@ -41,16 +39,11 @@ const isValidDate = (value) => {
 };
 
 // --------------------------------------------------
-// GET BRANCH-WISE DASHBOARD
+// GET BRANCH-WISE TELECALLER DASHBOARD
 // --------------------------------------------------
 
 const getTelecallerDashboard = async (req, res) => {
     try {
-        // ------------------------------------------
-        // AUTHENTICATED USER
-        // ------------------------------------------
-
-
         const loggedInUserId = Number(
             req.user?.id ?? req.user?.userId
         );
@@ -64,9 +57,9 @@ const getTelecallerDashboard = async (req, res) => {
 
         const [userRows] = await pool.query(
             `SELECT id, role, branch_id
-             FROM users
-             WHERE id = ? AND is_active = 1
-             LIMIT 1`,
+       FROM users
+       WHERE id = ? AND is_active = 1
+       LIMIT 1`,
             [loggedInUserId]
         );
 
@@ -78,34 +71,30 @@ const getTelecallerDashboard = async (req, res) => {
         }
 
         const loggedInUser = userRows[0];
-
         const isAdmin = loggedInUser.role === "admin";
         const isManager = loggedInUser.role === "manager";
 
-        // ------------------------------------------
+        // ----------------------------------------------
         // BRANCH ACCESS
-        // ------------------------------------------
+        // ----------------------------------------------
 
         let branchIds = [];
 
         if (isAdmin) {
-            // Admin can select any branch.
             branchIds = parseIdList(req.query.branchIds);
-
         } else if (isManager) {
-            // Manager can access only assigned branches.
             const [assignedBranches] = await pool.query(
                 `SELECT uba.branch_id
-                 FROM user_branch_access uba
-                 INNER JOIN branch_master b
-                    ON b.id = uba.branch_id
-                 WHERE uba.user_id = ?
-                   AND b.is_active = 1`,
+         FROM user_branch_access uba
+         INNER JOIN branch_master b
+           ON b.id = uba.branch_id
+         WHERE uba.user_id = ?
+           AND b.is_active = 1`,
                 [loggedInUserId]
             );
 
-            branchIds = assignedBranches.map(
-                row => Number(row.branch_id)
+            branchIds = assignedBranches.map((row) =>
+                Number(row.branch_id)
             );
 
             if (!branchIds.length) {
@@ -114,11 +103,7 @@ const getTelecallerDashboard = async (req, res) => {
                     message: "No active branches assigned to your account",
                 });
             }
-
-            // Ignore branchIds supplied by the manager.
-
         } else {
-            // Normal user can access only their own branch.
             const assignedBranchId = Number(loggedInUser.branch_id);
 
             if (!assignedBranchId) {
@@ -131,9 +116,9 @@ const getTelecallerDashboard = async (req, res) => {
             branchIds = [assignedBranchId];
         }
 
-        // ------------------------------------------
+        // ----------------------------------------------
         // DATE FILTERS
-        // ------------------------------------------
+        // ----------------------------------------------
 
         const fromDate = req.query.fromDate || null;
         const toDate = req.query.toDate || null;
@@ -162,12 +147,11 @@ const getTelecallerDashboard = async (req, res) => {
             });
         }
 
-        // ------------------------------------------
-        // SUMMARY QUERY
-        // ------------------------------------------
+        // ----------------------------------------------
+        // HISTORY CONDITIONS
+        // ----------------------------------------------
 
-
-        const summaryConditions = [
+        const conditions = [
             "u.role IN ('user', 'admin')",
             "h.new_contact_date IS NOT NULL",
             `(
@@ -175,161 +159,115 @@ const getTelecallerDashboard = async (req, res) => {
         OR JSON_CONTAINS(h.changed_fields, '"substatus"')
         OR JSON_CONTAINS(h.changed_fields, '"callStatus"')
         OR JSON_CONTAINS(h.changed_fields, '"contactDate"')
-    )`,
+      )`,
             "COALESCE(h.new_status, '') <> 'Call Not Connected'",
         ];
 
-        const summaryParams = [];
+        const params = [];
 
         if (branchIds.length > 0) {
-            summaryConditions.push(
+            conditions.push(
                 `u.branch_id IN (${branchIds.map(() => "?").join(",")})`
             );
-            summaryParams.push(...branchIds);
+            params.push(...branchIds);
         }
-
-
-        let selectedPeriodExpression = "COUNT(*)";
-        const periodParams = [];
 
         if (fromDate && toDate) {
-            selectedPeriodExpression = `
-                SUM(
-                    h.new_contact_date >= ?
-                    AND h.new_contact_date < DATE_ADD(?, INTERVAL 1 DAY)
-                )
-            `;
+            conditions.push(`
+        h.new_contact_date >= ?
+        AND h.new_contact_date < DATE_ADD(?, INTERVAL 1 DAY)
+      `);
 
-            periodParams.push(fromDate, toDate);
+            params.push(fromDate, toDate);
         }
 
-        const summarySQL = `
-            SELECT
-                COUNT(*) AS total_available_calls,
-
-                COALESCE(
-                    SUM(h.new_contact_date >= CURDATE()
-                        AND h.new_contact_date < CURDATE() + INTERVAL 1 DAY),
-                    0
-                ) AS today_calls,
-
-                COALESCE(
-                    SUM(
-                        h.new_contact_date >= DATE_FORMAT(
-                            CURDATE(), '%Y-%m-01'
-                        )
-                        AND h.new_contact_date < CURDATE() + INTERVAL 1 DAY
-                    ),
-                    0
-                ) AS this_month_calls,
-
-                COALESCE(
-                    ${selectedPeriodExpression},
-                    0
-                ) AS selected_period_calls
-
-            FROM chassis_call_history h
-
-            INNER JOIN users u
-                ON u.id = CAST(h.updated_by AS UNSIGNED)
-
-            WHERE ${summaryConditions.join("\nAND ")}
-        `;
-
-        // ------------------------------------------
-        // CURRENT CASE FILTERS
-        // ------------------------------------------
-
-
-        const detailConditions = [
-            "u.role IN ('user', 'admin')",
-            "COALESCE(s.status_name, '') <> 'Call Not Connected'",
-        ];
-
-        const detailParams = [];
-
-        if (branchIds.length > 0) {
-            detailConditions.push(
-                `b.id IN (${branchIds.map(() => "?").join(",")})`
-            );
-            detailParams.push(...branchIds);
-        }
-
-
-        if (fromDate && toDate) {
-            detailConditions.push(`
-                cc.contact_date >= ?
-                AND cc.contact_date < DATE_ADD(?, INTERVAL 1 DAY)
-            `);
-
-            detailParams.push(fromDate, toDate);
-        }
-
-        const detailWhere = detailConditions.join("\nAND ");
-
-        // ------------------------------------------
-        // BRANCH / STATUS / SUBSTATUS QUERY
-        // ------------------------------------------
+        // ----------------------------------------------
+        // BRANCH / CALL TYPE / STATUS QUERY
+        // ----------------------------------------------
 
         const detailSQL = `
-            SELECT
-                b.id AS branch_id,
-                b.branch_name,
-                b.branch_short,
+      SELECT
+        h.call_type,
+        b.id AS branch_id,
+        b.branch_name,
+        b.branch_short,
 
-                COALESCE(s.status_name, 'No Status') AS new_status,
-                COALESCE(ss.substatus_name, 'No Substatus') AS new_substatus,
+        COALESCE(h.new_status, 'No Status') AS new_status,
+        COALESCE(h.new_substatus, 'No Substatus') AS new_substatus,
 
-                COUNT(DISTINCT cc.id) AS total_calls
+        COUNT(*) AS total_calls
 
-            FROM chassis_call_cases cc
+      FROM chassis_call_history h
 
-            INNER JOIN (
-                SELECT DISTINCT
-                    case_id,
-                    user_id
-                FROM chassis_call_case_users
-            ) cu
-                ON cu.case_id = cc.id
+      INNER JOIN users u
+        ON u.id = CAST(h.updated_by AS UNSIGNED)
 
-            INNER JOIN users u
-                ON u.id = cu.user_id
+      INNER JOIN branch_master b
+        ON b.id = u.branch_id
 
-            INNER JOIN branch_master b
-                ON b.id = u.branch_id
+      WHERE ${conditions.join("\nAND ")}
 
-            LEFT JOIN call_case_statuses s
-                ON s.id = cc.status_id
+      GROUP BY
+        h.call_type,
+        b.id,
+        b.branch_name,
+        b.branch_short,
+        h.new_status,
+        h.new_substatus
 
-            LEFT JOIN call_case_substatuses ss
-                ON ss.id = cc.substatus_id
+      ORDER BY
+        h.call_type,
+        total_calls DESC,
+        b.branch_name ASC
+    `;
 
-            WHERE ${detailWhere}
+        // ----------------------------------------------
+        // SUMMARY QUERY
+        // ----------------------------------------------
 
-            GROUP BY
-                b.id,
-                b.branch_name,
-                b.branch_short,
-                s.status_name,
-                ss.substatus_name
+        const summaryConditions = [...conditions];
+        const summaryParams = [...params];
 
-            ORDER BY
-                total_calls DESC,
-                b.branch_name ASC
-        `;
+        const summarySQL = `
+      SELECT
+        COUNT(*) AS total_available_calls,
 
-        // ------------------------------------------
+        COALESCE(
+          SUM(
+            h.new_contact_date >= CURDATE()
+            AND h.new_contact_date < CURDATE() + INTERVAL 1 DAY
+          ),
+          0
+        ) AS today_calls,
+
+        COALESCE(
+          SUM(
+            h.new_contact_date >= DATE_FORMAT(CURDATE(), '%Y-%m-01')
+            AND h.new_contact_date < CURDATE() + INTERVAL 1 DAY
+          ),
+          0
+        ) AS this_month_calls
+
+      FROM chassis_call_history h
+
+      INNER JOIN users u
+        ON u.id = CAST(h.updated_by AS UNSIGNED)
+
+      INNER JOIN branch_master b
+        ON b.id = u.branch_id
+
+      WHERE ${summaryConditions.join("\nAND ")}
+    `;
+
+        // ----------------------------------------------
         // BRANCH FILTER OPTIONS
-        // ------------------------------------------
+        // ----------------------------------------------
 
         let branchesSQL = `
-            SELECT
-                id,
-                branch_name,
-                branch_short
-            FROM branch_master
-            WHERE is_active = 1
-        `;
+      SELECT id, branch_name, branch_short
+      FROM branch_master
+      WHERE is_active = 1
+    `;
 
         const branchesParams = [];
 
@@ -340,28 +278,27 @@ const getTelecallerDashboard = async (req, res) => {
 
         branchesSQL += " ORDER BY branch_name ASC";
 
-        // ------------------------------------------
-        // EXECUTE QUERIES
-        // ------------------------------------------
+        // ----------------------------------------------
+        // EXECUTE
+        // ----------------------------------------------
 
         const [
-            [summaryRows],
             [detailRows],
+            [summaryRows],
             [branches],
         ] = await Promise.all([
-            pool.query(
-                summarySQL,
-                [...periodParams, ...summaryParams]
-            ),
-            pool.query(detailSQL, detailParams),
+            pool.query(detailSQL, params),
+            pool.query(summarySQL, summaryParams),
             pool.query(branchesSQL, branchesParams),
         ]);
 
-        // ------------------------------------------
+        // ----------------------------------------------
         // BUILD STATUS BREAKDOWN
-        // ------------------------------------------
+        // ----------------------------------------------
 
         const statusBreakdown = detailRows.map((row) => ({
+            callType: row.call_type,
+
             branchId: Number(row.branch_id),
             branchName: row.branch_name,
             branchShort: row.branch_short,
@@ -374,18 +311,14 @@ const getTelecallerDashboard = async (req, res) => {
 
         const summary = summaryRows[0] || {};
 
-        // ------------------------------------------
-        // RESPONSE
-        // ------------------------------------------
-
         return res.json({
             success: true,
 
             summary: {
                 todayCalls: Number(summary.today_calls || 0),
                 thisMonthCalls: Number(summary.this_month_calls || 0),
-                selectedPeriodCalls: Number(
-                    summary.selected_period_calls || 0
+                totalAvailableCalls: Number(
+                    summary.total_available_calls || 0
                 ),
             },
 
@@ -405,7 +338,6 @@ const getTelecallerDashboard = async (req, res) => {
                 },
             },
         });
-
     } catch (error) {
         if (error.message === "Invalid branch ID") {
             return res.status(400).json({
