@@ -193,7 +193,7 @@ const getReceptionRecords = async (req, res) => {
           id,
           branch,
           customer_name,
-          date_in,
+          DATE_FORMAT(date_in, '%Y-%m-%d') AS date_in,
           time_in,
           mobile_number,
           model,
