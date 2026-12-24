@@ -22,6 +22,7 @@ import CaseStatusManagement from "./pages/CaseStatusManagement";
 import FollowupDashboard from "./pages/FollowupDashboard";
 import TelecallerDashboard from "./pages/TelecallerDashboard";
 import TelecallerCalls from "./pages/TelecallerCalls";
+import ReceptionTracker from "./pages/ReceptionTracker";
 
 function AdminOnly({ children }) {
   const { user } = useOutletContext();
@@ -46,6 +47,7 @@ function App() {
           <Route path="/sales-data" element={<SalesData />} />
           <Route path="/service-data" element={<ServiceData />} />
           <Route path="/chassis-master" element={<ChassisMaster />} />
+          <Route path="/reception-tracker" element={<ReceptionTracker />} />
           <Route path="/dms-retail" element={<DmsRetail />} />
           <Route path="/service-action" element={<ServiceAction />} />
           <Route

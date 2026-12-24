@@ -2,11 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import {
   FiRefreshCw,
-  FiAlertCircle,
+  FiUsers,
   FiFilter,
+  FiAlertCircle,
   FiX,
   FiCalendar,
-  FiUsers,
+  FiChevronDown,
+  FiCheck,
+  FiPhoneCall,
 } from "react-icons/fi";
 
 import api from "../services/api";
@@ -19,12 +22,29 @@ const initialFilters = {
 };
 
 const CALL_TYPES = [
-  { key: "SERVICE", title: "Service Calls" },
-  { key: "WELCOME", title: "Welcome Calls" },
-  { key: "SA", title: "SA Calls" },
+  {
+    key: "SERVICE",
+    title: "Service Calls",
+    className: "service",
+  },
+  {
+    key: "WELCOME",
+    title: "Welcome Calls",
+    className: "welcome",
+  },
+  {
+    key: "SA",
+    title: "SA Calls",
+    className: "sa",
+  },
 ];
 
+const formatNumber = (value) => Number(value || 0).toLocaleString("en-IN");
+
 function TelecallerDashboard() {
+  const { user } = useOutletContext();
+  const isAdmin = user?.role === "admin";
+
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -33,9 +53,6 @@ function TelecallerDashboard() {
   const [appliedFilters, setAppliedFilters] = useState(initialFilters);
 
   const [branchDropdownOpen, setBranchDropdownOpen] = useState(false);
-
-  const { user } = useOutletContext();
-  const isAdmin = user?.role === "admin";
 
   // ----------------------------------------------
   // FETCH DASHBOARD
@@ -65,10 +82,10 @@ function TelecallerDashboard() {
 
       setData(response.data);
     } catch (err) {
-      console.error("Telecaller dashboard error:", err);
+      console.error("Branch status dashboard error:", err);
 
       setError(
-        err.response?.data?.message || "Unable to load telecaller dashboard",
+        err.response?.data?.message || "Unable to load branch status dashboard",
       );
     } finally {
       setLoading(false);
@@ -83,7 +100,7 @@ function TelecallerDashboard() {
   const statusBreakdown = data?.statusBreakdown || [];
 
   // ----------------------------------------------
-  // BRANCH SELECTION
+  // BRANCH FILTERS
   // ----------------------------------------------
 
   const handleBranchToggle = (branchId) => {
@@ -117,8 +134,11 @@ function TelecallerDashboard() {
     .filter((branch) => filters.branchIds.includes(String(branch.id)))
     .map((branch) => branch.branch_short || branch.branch_name);
 
+  const allBranchesSelected =
+    branches.length > 0 && filters.branchIds.length === branches.length;
+
   // ----------------------------------------------
-  // APPLY FILTERS
+  // APPLY / RESET / REFRESH
   // ----------------------------------------------
 
   const applyFilters = () => {
@@ -156,8 +176,13 @@ function TelecallerDashboard() {
     fetchDashboard(appliedFilters);
   };
 
+  const hasActiveFilters =
+    Boolean(appliedFilters.fromDate) ||
+    Boolean(appliedFilters.toDate) ||
+    appliedFilters.branchIds.length > 0;
+
   // ----------------------------------------------
-  // BUILD EACH CALL TYPE TABLE
+  // BUILD THREE TABLES
   // ----------------------------------------------
 
   const tables = useMemo(() => {
@@ -169,7 +194,7 @@ function TelecallerDashboard() {
       const statusMap = new Map();
       const branchMap = new Map();
 
-      // Build status/substatus headings
+      // Status / substatus headings
       rows.forEach((item) => {
         const status = item.status || "No Status";
         const substatus = item.substatus || "No Substatus";
@@ -190,7 +215,7 @@ function TelecallerDashboard() {
         }))
         .sort((a, b) => a.status.localeCompare(b.status));
 
-      // Build branch rows
+      // Branch rows
       rows.forEach((item) => {
         const branchId = Number(item.branchId);
 
@@ -209,8 +234,8 @@ function TelecallerDashboard() {
 
         const status = item.status || "No Status";
         const substatus = item.substatus || "No Substatus";
-
         const cellKey = `${status}|||${substatus}`;
+
         const count = Number(item.totalCalls) || 0;
 
         branch.cells[cellKey] = (branch.cells[cellKey] || 0) + count;
@@ -249,49 +274,54 @@ function TelecallerDashboard() {
     return result;
   }, [statusBreakdown]);
 
-  const hasActiveFilters =
-    appliedFilters.fromDate ||
-    appliedFilters.toDate ||
-    appliedFilters.branchIds.length > 0;
-
-  const allBranchesSelected =
-    branches.length > 0 && filters.branchIds.length === branches.length;
+  const overallTotal = CALL_TYPES.reduce(
+    (total, type) => total + (tables[type.key]?.grandTotal || 0),
+    0,
+  );
 
   // ----------------------------------------------
-  // RENDER ONE TABLE
+  // RENDER ONE CALL TYPE TABLE
   // ----------------------------------------------
 
-  const renderCallTable = ({ key, title }) => {
-    const table = tables[key];
+  const renderCallTable = (type) => {
+    const table = tables[type.key];
 
     const { statusGroups, pivotRows, totals, grandTotal, totalColumns } = table;
 
     return (
-      <section className="rd-ts-workspace" key={key}>
-        <div className="rd-ts-workspace-header">
-          <div className="rd-ts-workspace-title">
-            <FiUsers />
-            <strong>{title}</strong>
-            <span>{pivotRows.length} Branches</span>
+      <section
+        className={`rd-bs-panel rd-bs-panel-${type.className}`}
+        key={type.key}
+      >
+        <div className="rd-bs-panel-header">
+          <div className="rd-bs-panel-title">
+            <div className="rd-bs-panel-icon">
+              <FiPhoneCall />
+            </div>
+
+            <div>
+              <strong>{type.title}</strong>
+              <small>{pivotRows.length} Branches</small>
+            </div>
           </div>
 
-          <div className="rd-ts-workspace-total">
-            <span>Total {title}</span>
-            <strong>{grandTotal.toLocaleString("en-IN")}</strong>
+          <div className="rd-bs-panel-total">
+            <span>Total Cases</span>
+            <strong>{formatNumber(grandTotal)}</strong>
           </div>
         </div>
 
-        <div className="rd-ts-table-container">
+        <div className="rd-bs-table-container">
           {loading && !data ? (
-            <div className="rd-ts-loading">
-              <FiRefreshCw className="rd-ts-spin" />
-              Loading dashboard...
+            <div className="rd-bs-loading">
+              <FiRefreshCw className="rd-bs-spin" />
+              Loading {type.title.toLowerCase()}...
             </div>
           ) : (
-            <table className="rd-ts-table">
+            <table className="rd-bs-table">
               <thead>
                 <tr>
-                  <th rowSpan={2} className="rd-ts-sticky-name">
+                  <th rowSpan={2} className="rd-bs-sticky-branch">
                     Branch
                   </th>
 
@@ -299,13 +329,13 @@ function TelecallerDashboard() {
                     <th
                       key={group.status}
                       colSpan={group.substatuses.length}
-                      className="rd-ts-status-heading"
+                      className="rd-bs-status-heading"
                     >
                       {group.status}
                     </th>
                   ))}
 
-                  <th rowSpan={2} className="rd-ts-total-heading">
+                  <th rowSpan={2} className="rd-bs-total-heading">
                     Total
                   </th>
                 </tr>
@@ -315,7 +345,7 @@ function TelecallerDashboard() {
                     group.substatuses.map((substatus) => (
                       <th
                         key={`${group.status}-${substatus}`}
-                        className="rd-ts-substatus-heading"
+                        className="rd-bs-substatus-heading"
                       >
                         {substatus}
                       </th>
@@ -329,7 +359,7 @@ function TelecallerDashboard() {
                   <>
                     {pivotRows.map((branch) => (
                       <tr key={branch.branchId}>
-                        <td className="rd-ts-sticky-name rd-ts-branch-name">
+                        <td className="rd-bs-sticky-branch rd-bs-branch-name">
                           {branch.branch}
                         </td>
 
@@ -340,20 +370,22 @@ function TelecallerDashboard() {
                             return (
                               <td
                                 key={`${branch.branchId}-${cellKey}`}
-                                className="rd-ts-pivot-number"
+                                className="rd-bs-number"
                               >
-                                {branch.cells[cellKey] || 0}
+                                {formatNumber(branch.cells[cellKey] || 0)}
                               </td>
                             );
                           }),
                         )}
 
-                        <td className="rd-ts-row-total">{branch.total}</td>
+                        <td className="rd-bs-row-total">
+                          {formatNumber(branch.total)}
+                        </td>
                       </tr>
                     ))}
 
-                    <tr className="rd-ts-grand-total-row">
-                      <td className="rd-ts-sticky-name">GRAND TOTAL</td>
+                    <tr className="rd-bs-grand-total-row">
+                      <td className="rd-bs-sticky-branch">GRAND TOTAL</td>
 
                       {statusGroups.map((group) =>
                         group.substatuses.map((substatus) => {
@@ -362,22 +394,27 @@ function TelecallerDashboard() {
                           return (
                             <td
                               key={`grand-${cellKey}`}
-                              className="rd-ts-pivot-number"
+                              className="rd-bs-number"
                             >
-                              {totals[cellKey] || 0}
+                              {formatNumber(totals[cellKey] || 0)}
                             </td>
                           );
                         }),
                       )}
 
-                      <td className="rd-ts-row-total">{grandTotal}</td>
+                      <td className="rd-bs-row-total">
+                        {formatNumber(grandTotal)}
+                      </td>
                     </tr>
                   </>
                 ) : (
                   <tr>
-                    <td colSpan={totalColumns + 2} className="rd-ts-empty">
+                    <td
+                      colSpan={Math.max(totalColumns + 2, 2)}
+                      className="rd-bs-empty"
+                    >
                       <FiUsers />
-                      No {title.toLowerCase()} records found.
+                      No {type.title.toLowerCase()} records found.
                     </td>
                   </tr>
                 )}
@@ -386,7 +423,7 @@ function TelecallerDashboard() {
           )}
         </div>
 
-        <div className="rd-ts-footer">
+        <div className="rd-bs-panel-footer">
           <span>Showing {pivotRows.length} branches</span>
           <span>
             {hasActiveFilters ? "Filtered results" : "All branch records"}
@@ -401,35 +438,38 @@ function TelecallerDashboard() {
   // ----------------------------------------------
 
   return (
-    <div className="rd-kit-telecaller-status-page">
+    <div className="rd-bs-page">
       {/* HEADER */}
-      <div className="rd-ts-header">
-        <div className="rd-ts-heading">
-          <div className="rd-ts-heading-icon">
-            <FiCalendar />
+      <header className="rd-bs-header">
+        <div className="rd-bs-heading">
+          <div className="rd-bs-breadcrumb">
+            DATA MANAGEMENT / BRANCH STATUS
           </div>
 
-          <div>
-            <h2>Branch Status</h2>
-            <p>Branch-wise call status analysis</p>
-          </div>
+          <h2>Branch Status</h2>
+          <p>Branch-wise call status analysis</p>
         </div>
 
-        <button
-          type="button"
-          className="rd-ts-refresh"
-          onClick={refreshDashboard}
-          disabled={loading}
-          title="Refresh dashboard"
-        >
-          <FiRefreshCw className={loading ? "rd-ts-spin" : ""} />
-          <span>Refresh</span>
-        </button>
-      </div>
+        <div className="rd-bs-header-actions">
+          <span className="rd-bs-record-count">
+            {formatNumber(overallTotal)} Total Cases
+          </span>
+
+          <button
+            type="button"
+            className="rd-bs-refresh"
+            onClick={refreshDashboard}
+            disabled={loading}
+          >
+            <FiRefreshCw className={loading ? "rd-bs-spin" : ""} />
+            Refresh
+          </button>
+        </div>
+      </header>
 
       {/* ERROR */}
       {error && (
-        <div className="rd-ts-alert">
+        <div className="rd-bs-alert">
           <FiAlertCircle />
           <span>{error}</span>
 
@@ -443,67 +483,104 @@ function TelecallerDashboard() {
         </div>
       )}
 
-      {/* FILTER CARD */}
-      <div className="rd-ts-filter-card">
-        <div className="rd-ts-filter-heading">
-          <div>
-            <FiFilter />
-            <strong>Filters</strong>
+      {/* SUMMARY CARDS */}
+      <section className="rd-bs-summary">
+        {CALL_TYPES.map((type) => (
+          <div
+            key={type.key}
+            className={`rd-bs-stat rd-bs-stat-${type.className}`}
+          >
+            <div className="rd-bs-stat-icon">
+              <FiPhoneCall />
+            </div>
+
+            <div className="rd-bs-stat-info">
+              <span>{type.title}</span>
+              <strong>{formatNumber(tables[type.key]?.grandTotal || 0)}</strong>
+            </div>
+          </div>
+        ))}
+
+        <div className="rd-bs-stat rd-bs-stat-total">
+          <div className="rd-bs-stat-icon">
+            <FiUsers />
           </div>
 
-          {hasActiveFilters && (
-            <span className="rd-ts-filter-active">Filters Applied</span>
-          )}
+          <div className="rd-bs-stat-info">
+            <span>All Call Types</span>
+            <strong>{formatNumber(overallTotal)}</strong>
+          </div>
         </div>
+      </section>
 
-        <div className="rd-ts-filter-row">
-          {/* FROM DATE */}
-          <div className="rd-ts-filter-field rd-ts-date-field">
-            <label>From Date</label>
-            <input
-              type="date"
-              value={filters.fromDate}
-              max={filters.toDate || undefined}
-              onChange={(e) => handleDateChange("fromDate", e.target.value)}
-            />
+      {/* MAIN WORKSPACE */}
+      <section className="rd-bs-workspace">
+        {/* TOOLBAR */}
+        <div className="rd-bs-toolbar">
+          <div className="rd-bs-toolbar-title">
+            <FiUsers />
+            <strong>Branch Performance</strong>
+            <span>{branches.length} Available Branches</span>
           </div>
 
-          {/* TO DATE */}
-          <div className="rd-ts-filter-field rd-ts-date-field">
-            <label>To Date</label>
-            <input
-              type="date"
-              value={filters.toDate}
-              min={filters.fromDate || undefined}
-              onChange={(e) => handleDateChange("toDate", e.target.value)}
-            />
-          </div>
+          <div className="rd-bs-toolbar-right">
+            {/* DATE FILTERS */}
+            <div className="rd-bs-date-filter">
+              <div className="rd-bs-date-field">
+                <label>
+                  <FiCalendar />
+                  From Date
+                </label>
 
-          {/* BRANCH DROPDOWN */}
-          {isAdmin && (
-            <div className="rd-ts-filter-field rd-ts-branch-field">
-              <label>Branches</label>
+                <input
+                  type="date"
+                  value={filters.fromDate}
+                  max={filters.toDate || undefined}
+                  onChange={(e) => handleDateChange("fromDate", e.target.value)}
+                />
+              </div>
 
-              <div className="rd-ts-dropdown-container">
+              <div className="rd-bs-date-field">
+                <label>
+                  <FiCalendar />
+                  To Date
+                </label>
+
+                <input
+                  type="date"
+                  value={filters.toDate}
+                  min={filters.fromDate || undefined}
+                  onChange={(e) => handleDateChange("toDate", e.target.value)}
+                />
+              </div>
+            </div>
+
+            {/* ADMIN BRANCH FILTER */}
+            {isAdmin && (
+              <div className="rd-bs-branch-filter">
                 <button
                   type="button"
-                  className="rd-ts-dropdown-trigger"
+                  className={`rd-bs-branch-trigger ${
+                    branchDropdownOpen ? "active" : ""
+                  }`}
                   onClick={() => setBranchDropdownOpen((previous) => !previous)}
                 >
+                  <FiFilter />
+
                   <span>
-                    {filters.branchIds.length === 0
-                      ? "All Branches"
-                      : `${filters.branchIds.length} Selected`}
+                    {filters.branchIds.length
+                      ? `${filters.branchIds.length} Branches`
+                      : "All Branches"}
                   </span>
 
-                  <span className="rd-ts-dropdown-arrow">
-                    {branchDropdownOpen ? "▴" : "▾"}
-                  </span>
+                  <FiChevronDown
+                    className={branchDropdownOpen ? "rotated" : ""}
+                  />
                 </button>
 
                 {branchDropdownOpen && (
-                  <div className="rd-ts-dropdown-menu">
-                    <label className="rd-ts-branch-option rd-ts-select-all">
+                  <div className="rd-bs-dropdown">
+                    <label className="rd-bs-option rd-bs-select-all">
                       <input
                         type="checkbox"
                         checked={allBranchesSelected}
@@ -511,12 +588,12 @@ function TelecallerDashboard() {
                           handleSelectAllBranches(e.target.checked)
                         }
                       />
-                      <span>Select All</span>
+                      <span>Select All Branches</span>
                     </label>
 
-                    <div className="rd-ts-branch-options">
+                    <div className="rd-bs-options-list">
                       {branches.map((branch) => (
-                        <label key={branch.id} className="rd-ts-branch-option">
+                        <label key={branch.id} className="rd-bs-option">
                           <input
                             type="checkbox"
                             checked={filters.branchIds.includes(
@@ -529,32 +606,27 @@ function TelecallerDashboard() {
                             {branch.branch_name}
                             <small>{branch.branch_short}</small>
                           </span>
+
+                          {filters.branchIds.includes(String(branch.id)) && (
+                            <FiCheck className="rd-bs-checked" />
+                          )}
                         </label>
                       ))}
 
                       {!branches.length && (
-                        <div className="rd-ts-no-branches">
-                          No branches available
+                        <div className="rd-bs-no-branches">
+                          No active branches found
                         </div>
                       )}
                     </div>
                   </div>
                 )}
               </div>
+            )}
 
-              <small className="rd-ts-selected-text">
-                {filters.branchIds.length
-                  ? selectedBranchNames.join(", ")
-                  : "Showing all branches"}
-              </small>
-            </div>
-          )}
-
-          {/* BUTTONS */}
-          <div className="rd-ts-filter-buttons">
             <button
               type="button"
-              className="rd-ts-apply-btn"
+              className="rd-bs-apply"
               onClick={applyFilters}
               disabled={loading}
             >
@@ -564,7 +636,7 @@ function TelecallerDashboard() {
 
             <button
               type="button"
-              className="rd-ts-reset-btn"
+              className="rd-bs-reset"
               onClick={resetFilters}
               disabled={loading}
             >
@@ -573,10 +645,23 @@ function TelecallerDashboard() {
             </button>
           </div>
         </div>
-      </div>
 
-      {/* THREE CALL TYPE TABLES */}
-      <div className="rd-ts-tables-list">{CALL_TYPES.map(renderCallTable)}</div>
+        {/* SELECTED BRANCHES */}
+        {filters.branchIds.length > 0 && (
+          <div className="rd-bs-selected">
+            <span>FILTERED BRANCHES</span>
+
+            {selectedBranchNames.map((name) => (
+              <span className="rd-bs-selected-chip" key={name}>
+                {name}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {/* THREE TABLES */}
+        <div className="rd-bs-tables">{CALL_TYPES.map(renderCallTable)}</div>
+      </section>
     </div>
   );
 }

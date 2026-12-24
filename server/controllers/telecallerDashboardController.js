@@ -185,41 +185,95 @@ const getTelecallerDashboard = async (req, res) => {
         // BRANCH / CALL TYPE / STATUS QUERY
         // ----------------------------------------------
 
+
         const detailSQL = `
-      SELECT
-        h.call_type,
-        b.id AS branch_id,
-        b.branch_name,
-        b.branch_short,
+  WITH ranked_history AS (
+    SELECT
+      h.id,
+      h.case_id,
+      h.call_type,
+      h.new_status,
+      h.new_substatus,
+      h.new_contact_date,
+      h.updated_by,
 
-        COALESCE(h.new_status, 'No Status') AS new_status,
-        COALESCE(h.new_substatus, 'No Substatus') AS new_substatus,
+      ROW_NUMBER() OVER (
+        PARTITION BY h.case_id, h.call_type
+        ORDER BY h.updated_at DESC, h.id DESC
+      ) AS rn
 
-        COUNT(*) AS total_calls
+    FROM chassis_call_history h
 
-      FROM chassis_call_history h
+    WHERE
+      h.new_contact_date IS NOT NULL
 
-      INNER JOIN users u
-        ON u.id = CAST(h.updated_by AS UNSIGNED)
+      AND (
+        JSON_CONTAINS(h.changed_fields, '"status"')
+        OR JSON_CONTAINS(h.changed_fields, '"substatus"')
+        OR JSON_CONTAINS(h.changed_fields, '"callStatus"')
+        OR JSON_CONTAINS(h.changed_fields, '"contactDate"')
+      )
 
-      INNER JOIN branch_master b
-        ON b.id = u.branch_id
+      AND COALESCE(h.new_status, '') <> 'Call Not Connected'
+  )
 
-      WHERE ${conditions.join("\nAND ")}
+  SELECT
+    rh.call_type,
 
-      GROUP BY
-        h.call_type,
-        b.id,
-        b.branch_name,
-        b.branch_short,
-        h.new_status,
-        h.new_substatus
+    b.id AS branch_id,
+    b.branch_name,
+    b.branch_short,
 
-      ORDER BY
-        h.call_type,
-        total_calls DESC,
-        b.branch_name ASC
-    `;
+    COALESCE(rh.new_status, 'No Status') AS new_status,
+    COALESCE(rh.new_substatus, 'No Substatus') AS new_substatus,
+
+    COUNT(DISTINCT rh.case_id) AS total_calls
+
+  FROM ranked_history rh
+
+  INNER JOIN users u
+    ON u.id = CAST(rh.updated_by AS UNSIGNED)
+
+  INNER JOIN branch_master b
+    ON b.id = u.branch_id
+
+  WHERE
+    rh.rn = 1
+    AND u.role IN ('user', 'admin')
+
+    ${branchIds.length > 0
+                ? `AND u.branch_id IN (${branchIds.map(() => "?").join(",")})`
+                : ""}
+
+    ${fromDate && toDate
+                ? `AND rh.new_contact_date >= ?
+         AND rh.new_contact_date < DATE_ADD(?, INTERVAL 1 DAY)`
+                : ""}
+
+  GROUP BY
+    rh.call_type,
+    b.id,
+    b.branch_name,
+    b.branch_short,
+    rh.new_status,
+    rh.new_substatus
+
+  ORDER BY
+    rh.call_type,
+    total_calls DESC,
+    b.branch_name ASC
+`;
+
+        const detailParams = [];
+
+        if (branchIds.length > 0) {
+            detailParams.push(...branchIds);
+        }
+
+        if (fromDate && toDate) {
+            detailParams.push(fromDate, toDate);
+        }
+
 
         // ----------------------------------------------
         // SUMMARY QUERY
@@ -287,7 +341,7 @@ const getTelecallerDashboard = async (req, res) => {
             [summaryRows],
             [branches],
         ] = await Promise.all([
-            pool.query(detailSQL, params),
+            pool.query(detailSQL, detailParams),
             pool.query(summarySQL, summaryParams),
             pool.query(branchesSQL, branchesParams),
         ]);

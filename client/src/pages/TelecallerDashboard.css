@@ -1,905 +1,1366 @@
 
-/* ==========================================
-   BRANCH STATUS DASHBOARD
-   Android 4.4.4 KitKat - Follow-up Theme
-   Unique CSS: rd-ts-
-========================================== */
+/* =========================================================
+   BRANCH STATUS
+   Theme matched to Chassis Master
+   Existing JSX: rd-bs-* classes
+========================================================= */
 
-.rd-kit-telecaller-status-page {
-  --rdsm-orange: #ff5722;
-  --rdsm-orange-dark: #e64a19;
-  --rdsm-bg: #f2f2f2;
-  --rdsm-card: #ffffff;
-  --rdsm-text: #303030;
-  --rdsm-muted: #777777;
-  --rdsm-border: #dedede;
+.rd-bs-page {
+  --bs-orange: #ef6c00;
+  --bs-orange-dark: #d95f00;
+  --bs-orange-soft: #fff3e8;
+  --bs-ink: #263238;
+  --bs-muted: #718096;
+  --bs-line: #e3e8ed;
 
   width: 100%;
-  height: 100%;
+  max-width: none;
   min-width: 0;
+  height: calc(100vh - 65px);
   min-height: 0;
-  padding: 16px;
-  color: var(--rdsm-text);
-  background: var(--rdsm-bg);
-  font-family: "Poppins", sans-serif;
-  font-size: 13px;
-  box-sizing: border-box;
+  margin: 0;
+  padding: 10px 12px 12px;
 
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 9px;
+
   overflow: hidden;
+  box-sizing: border-box;
+
+  color: var(--bs-ink);
+  background: #f4f6f8;
+  font-size: 11px;
 }
 
-.rd-kit-telecaller-status-page *,
-.rd-kit-telecaller-status-page *::before,
-.rd-kit-telecaller-status-page *::after {
+.rd-bs-page *,
+.rd-bs-page *::before,
+.rd-bs-page *::after {
   box-sizing: border-box;
 }
 
-/* ==========================================
+/* =========================================================
    HEADER
-========================================== */
+========================================================= */
 
-.rd-kit-telecaller-status-page .rd-ts-header {
-  flex-shrink: 0;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 18px;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-heading {
+.rd-bs-header {
+  flex: 0 0 auto;
   min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
 
-.rd-kit-telecaller-status-page .rd-ts-heading-icon {
-  width: 38px;
-  height: 38px;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  background: var(--rdsm-orange);
-  color: white;
-  border-radius: 3px;
-  font-size: 18px;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-heading h2 {
-  margin: 0;
-  color: #292929;
-  font-size: 21px;
-  font-weight: 700;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-heading p {
-  margin: 4px 0 0;
-  color: var(--rdsm-muted);
-  font-size: 11px;
-}
-
-/* REFRESH */
-
-.rd-kit-telecaller-status-page .rd-ts-refresh {
-  min-height: 34px;
-  padding: 7px 13px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  border: none;
-  border-radius: 3px;
-  background: var(--rdsm-orange);
-  color: white;
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-refresh:hover:not(:disabled) {
-  background: var(--rdsm-orange-dark);
-}
-
-.rd-kit-telecaller-status-page .rd-ts-refresh:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-/* ==========================================
-   ERROR
-========================================== */
-
-.rd-kit-telecaller-status-page .rd-ts-alert {
-  min-height: 34px;
-  padding: 7px 11px;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  flex-shrink: 0;
-  border-radius: 3px;
-  font-size: 11px;
-  color: #c62828;
-  background: #ffebee;
-  border: 1px solid #efc3c3;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-alert span {
-  flex: 1;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-alert button {
-  display: grid;
-  place-items: center;
-  padding: 3px;
-  border: none;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-
-/* ==========================================
-   FILTER CARD
-========================================== */
-
-.rd-kit-telecaller-status-page .rd-ts-filter-card {
-  flex-shrink: 0;
-  padding: 10px 12px;
-  background: white;
-  border: 1px solid var(--rdsm-border);
-  border-radius: 4px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-}
-
-.rd-kit-telecaller-status-page .rd-ts-filter-heading {
-  min-height: 25px;
-  margin-bottom: 8px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-filter-heading > div {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: #444;
-  font-size: 11px;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-filter-heading svg {
-  color: var(--rdsm-orange);
-  font-size: 14px;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-filter-heading strong {
-  font-weight: 700;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-filter-active {
-  padding: 4px 8px;
-  border-radius: 3px;
-  background: #fff0e7;
-  color: var(--rdsm-orange-dark);
-  font-size: 9px;
-  font-weight: 700;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-filter-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-filter-field {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-filter-field > label {
-  color: #666;
-  font-size: 10px;
-  font-weight: 600;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-date-field {
-  width: 155px;
-  flex-shrink: 0;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-date-field input {
-  width: 100%;
-  height: 31px;
-  padding: 4px 8px;
-  border: 1px solid #dedede;
-  border-radius: 3px;
-  outline: none;
-  background: white;
-  color: #444;
-  font-family: inherit;
-  font-size: 10px;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-date-field input:focus {
-  border-color: var(--rdsm-orange);
-}
-
-/* BRANCH DROPDOWN */
-
-.rd-kit-telecaller-status-page .rd-ts-branch-field {
-  width: 230px;
-  flex-shrink: 0;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-dropdown-container {
-  position: relative;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-dropdown-trigger {
-  width: 100%;
-  height: 31px;
-  padding: 4px 9px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  border: 1px solid #dedede;
-  border-radius: 3px;
-  outline: none;
-  background: white;
-  color: #444;
-  font-family: inherit;
-  font-size: 10px;
-  cursor: pointer;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-dropdown-trigger:hover,
-.rd-kit-telecaller-status-page .rd-ts-dropdown-trigger:focus {
-  border-color: var(--rdsm-orange);
-}
-
-.rd-kit-telecaller-status-page .rd-ts-dropdown-arrow {
-  color: #888;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-dropdown-menu {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  z-index: 30;
-  width: 100%;
-  min-width: 210px;
-  max-height: 280px;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: white;
-  border: 1px solid #dedede;
-  border-radius: 3px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.13);
-}
-
-.rd-kit-telecaller-status-page .rd-ts-branch-option {
-  min-height: 34px;
-  padding: 7px 10px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #555;
-  font-size: 10px;
-  cursor: pointer;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-branch-option:hover {
-  background: #fff3ed;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-branch-option input {
-  width: 13px;
-  height: 13px;
-  margin: 0;
-  accent-color: var(--rdsm-orange);
-  cursor: pointer;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-branch-option span {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-branch-option small {
-  color: #999;
-  font-size: 9px;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-select-all {
-  flex-shrink: 0;
-  border-bottom: 1px solid #eeeeee;
-  font-weight: 700;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-branch-options {
-  overflow-y: auto;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-no-branches {
-  padding: 15px;
-  color: #999;
-  text-align: center;
-  font-size: 10px;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-selected-text {
-  min-height: 12px;
-  max-width: 100%;
-  overflow: hidden;
-  color: #999;
-  font-size: 9px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* FILTER BUTTONS */
-
-.rd-kit-telecaller-status-page .rd-ts-filter-buttons {
-  margin-left: auto;
-  padding-top: 19px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-apply-btn,
-.rd-kit-telecaller-status-page .rd-ts-reset-btn {
-  min-height: 31px;
-  padding: 5px 11px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  border: 1px solid transparent;
-  border-radius: 3px;
-  font-family: inherit;
-  font-size: 10px;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-apply-btn {
-  background: var(--rdsm-orange);
-  color: white;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-apply-btn:hover:not(:disabled) {
-  background: var(--rdsm-orange-dark);
-}
-
-.rd-kit-telecaller-status-page .rd-ts-reset-btn {
-  border-color: #dedede;
-  background: white;
-  color: #666;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-reset-btn:hover:not(:disabled) {
-  border-color: var(--rdsm-orange);
-  color: var(--rdsm-orange-dark);
-}
-
-.rd-kit-telecaller-status-page .rd-ts-apply-btn:disabled,
-.rd-kit-telecaller-status-page .rd-ts-reset-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-/* ==========================================
-   MAIN WORKSPACE
-========================================== */
-
-.rd-kit-telecaller-status-page .rd-ts-workspace {
-  flex: 1;
-  width: 100%;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: var(--rdsm-card);
-  border: 1px solid var(--rdsm-border);
-  border-radius: 4px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.07);
-}
-
-/* WORKSPACE HEADER */
-
-.rd-kit-telecaller-status-page .rd-ts-workspace-header {
-  min-height: 44px;
-  padding: 6px 12px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-shrink: 0;
-  background: white;
-  border-bottom: 1px solid #eeeeee;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-workspace-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  color: #444;
-  font-size: 11px;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-workspace-title > svg {
-  color: var(--rdsm-orange);
-  font-size: 15px;
-  flex-shrink: 0;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-workspace-title strong {
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-workspace-title span {
-  padding: 3px 7px;
-  border-radius: 3px;
-  background: #fff0e7;
-  color: var(--rdsm-orange-dark);
-  font-size: 9px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-workspace-total {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: #888;
-  font-size: 10px;
-  white-space: nowrap;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-workspace-total strong {
-  color: var(--rdsm-orange-dark);
-  font-size: 13px;
-  font-weight: 800;
-}
-
-/* ==========================================
-   TABLE SCROLL
-========================================== */
-
-.rd-kit-telecaller-status-page .rd-ts-table-container {
-  flex: 1;
-  width: 100%;
-  min-width: 0;
-  min-height: 0;
-  overflow: auto;
-  -webkit-overflow-scrolling: touch;
-}
-
-/* TABLE */
-
-.rd-kit-telecaller-status-page .rd-ts-table {
-  width: max-content;
-  min-width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-  font-family: "Poppins", sans-serif;
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-table th {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  height: 37px;
-  padding: 9px 11px;
-  background: #eeeeee;
-  color: #444;
-  text-align: center;
-  font-size: 10px;
-  font-weight: 700;
-  border-right: 1px solid #e1e1e1;
-  border-bottom: 1px solid #d5d5d5;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-table td {
-  height: 39px;
-  padding: 8px 11px;
-  color: #555;
-  text-align: center;
-  font-size: 10.5px;
-  border-right: 1px solid #eeeeee;
-  border-bottom: 1px solid #eeeeee;
-  vertical-align: middle;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-table tbody tr:nth-child(even) {
-  background: #fafafa;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-table tbody tr:hover {
-  background: #fff3ed;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-table .rd-ts-status-heading {
-  background: #e9e9e9;
-  color: #333;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-table .rd-ts-substatus-heading {
-  top: 37px;
-  z-index: 3;
-  min-width: 95px;
-  background: #f4f4f4;
-  color: #666;
-  font-size: 9px;
-  font-weight: 600;
-}
-
-/* STICKY BRANCH COLUMN */
-
-.rd-kit-telecaller-status-page .rd-ts-table .rd-ts-sticky-name {
-  position: sticky;
-  left: 0;
-  z-index: 4;
-  min-width: 125px;
-  text-align: left;
-  background: #eeeeee;
-  box-shadow: 2px 0 3px rgba(0, 0, 0, 0.04);
-}
-
-.rd-kit-telecaller-status-page .rd-ts-table tbody .rd-ts-sticky-name {
-  background: #ffffff;
-  color: #444;
-  font-weight: 700;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-table tbody tr:nth-child(even) .rd-ts-sticky-name {
-  background: #fafafa;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-table tbody tr:hover .rd-ts-sticky-name {
-  background: #fff3ed;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-table thead tr:first-child .rd-ts-sticky-name {
-  z-index: 6;
-}
-
-/* BRANCH NAME */
-
-.rd-kit-telecaller-status-page .rd-ts-branch-name {
-  color: #444;
-  font-weight: 700;
-}
-
-/* NUMBER CELLS */
-
-.rd-kit-telecaller-status-page .rd-ts-pivot-number {
-  min-width: 85px;
-  color: #555;
-  font-size: 10.5px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-/* TOTAL COLUMN */
-
-.rd-kit-telecaller-status-page .rd-ts-table .rd-ts-total-heading {
-  position: sticky;
-  right: 0;
-  z-index: 5;
-  min-width: 90px;
-  background: #eeeeee;
-  color: var(--rdsm-orange-dark);
-  box-shadow: -2px 0 3px rgba(0, 0, 0, 0.04);
-}
-
-.rd-kit-telecaller-status-page .rd-ts-table tbody .rd-ts-row-total {
-  position: sticky;
-  right: 0;
-  z-index: 2;
-  min-width: 90px;
-  background: #ffffff;
-  color: var(--rdsm-orange-dark);
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  box-shadow: -2px 0 3px rgba(0, 0, 0, 0.04);
-}
-
-.rd-kit-telecaller-status-page .rd-ts-table tbody tr:nth-child(even) .rd-ts-row-total {
-  background: #fafafa;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-table tbody tr:hover .rd-ts-row-total {
-  background: #fff3ed;
-}
-
-/* GRAND TOTAL */
-
-.rd-kit-telecaller-status-page .rd-ts-table .rd-ts-grand-total-row td {
-  position: sticky;
-  bottom: 0;
-  z-index: 4;
-  height: 40px;
-  background: #fff0e7;
-  color: var(--rdsm-orange-dark);
-  font-weight: 800;
-  border-top: 1px solid #f4c5b2;
-  border-bottom: none;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-table .rd-ts-grand-total-row .rd-ts-sticky-name {
-  left: 0;
-  z-index: 6;
-  background: #fff0e7;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-table .rd-ts-grand-total-row .rd-ts-row-total {
-  right: 0;
-  z-index: 6;
-  background: #fff0e7;
-}
-
-/* EMPTY / LOADING */
-
-.rd-kit-telecaller-status-page .rd-ts-empty {
-  height: 150px;
-  padding: 30px 15px !important;
-  text-align: center !important;
-  color: #999 !important;
-  font-size: 12px !important;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-empty svg {
-  margin-right: 8px;
-  vertical-align: middle;
-  color: var(--rdsm-orange);
-}
-
-.rd-kit-telecaller-status-page .rd-ts-loading {
-  min-height: 180px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  color: #999;
-  font-size: 12px;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-loading svg {
-  color: var(--rdsm-orange);
-}
-
-/* FOOTER */
-
-.rd-kit-telecaller-status-page .rd-ts-footer {
-  min-height: 39px;
-  flex-shrink: 0;
-  padding: 7px 12px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
   gap: 12px;
-  background: white;
-  border-top: 1px solid #eeeeee;
-  color: #777;
+
+  padding: 0 2px;
+}
+
+.rd-bs-heading {
+  min-width: 175px;
+}
+
+.rd-bs-heading .rd-bs-breadcrumb {
+  margin-bottom: 3px;
+  color: #929da6;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: .65px;
+}
+
+.rd-bs-heading h2 {
+  margin: 0;
+  color: #263238;
+  font-size: 18px;
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: -.3px;
+}
+
+.rd-bs-heading p {
+  margin: 4px 0 0;
+  color: var(--bs-muted);
   font-size: 10px;
+  line-height: 1.25;
 }
 
-/* SPINNER */
+.rd-bs-header-actions {
+  min-width: 0;
 
-.rd-kit-telecaller-status-page .rd-ts-spin {
-  animation: rdTsSpin 0.7s linear infinite;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  flex-wrap: wrap;
 }
 
-@keyframes rdTsSpin {
+.rd-bs-record-count {
+  flex: 0 0 auto;
+  padding: 5px 8px;
+
+  border: 1px solid #f1d2bc;
+  border-radius: 5px;
+
+  color: var(--bs-orange-dark);
+  background: var(--bs-orange-soft);
+
+  font-size: 10px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.rd-bs-refresh {
+  height: 30px;
+  flex: 0 0 auto;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+
+  padding: 0 9px;
+
+  border: 1px solid #e2e7eb;
+  border-radius: 5px;
+
+  color: #586570;
+  background: #fff;
+
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.rd-bs-refresh:hover:not(:disabled) {
+  color: var(--bs-orange-dark);
+  border-color: #edbd9b;
+  background: #fff8f2;
+}
+
+.rd-bs-refresh:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.rd-bs-spin {
+  animation: bs-rotate .85s linear infinite;
+}
+
+@keyframes bs-rotate {
   to {
     transform: rotate(360deg);
   }
 }
 
-/* ==========================================
-   TABLET
-========================================== */
+/* =========================================================
+   ERROR MESSAGE
+========================================================= */
 
-@media (max-width: 1024px) {
-  .rd-kit-telecaller-status-page {
-    padding: 13px;
+.rd-bs-alert {
+  flex: 0 0 auto;
+  min-width: 0;
+
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  padding: 8px 10px;
+
+  border: 1px solid #f0cbc8;
+  border-radius: 5px;
+
+  color: #a52e2a;
+  background: #fff1f0;
+
+  font-size: 10px;
+}
+
+.rd-bs-alert span {
+  flex: 1;
+}
+
+.rd-bs-alert button {
+  width: 22px;
+  height: 22px;
+
+  display: grid;
+  place-items: center;
+
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.rd-bs-alert button:hover {
+  background: rgba(165, 46, 42, .08);
+}
+
+/* =========================================================
+   SUMMARY CARDS
+========================================================= */
+
+.rd-bs-summary {
+  flex: 0 0 auto;
+  min-width: 0;
+
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.rd-bs-stat {
+  min-width: 0;
+  min-height: 53px;
+
+  display: flex;
+  align-items: center;
+  gap: 9px;
+
+  padding: 7px 10px;
+
+  border: 1px solid var(--bs-line);
+  border-radius: 6px;
+
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(25, 40, 55, .04);
+}
+
+.rd-bs-stat-icon {
+  width: 33px;
+  height: 33px;
+  flex: 0 0 33px;
+
+  display: grid;
+  place-items: center;
+
+  border: 1px solid #f1d2bc;
+  border-radius: 6px;
+
+  color: var(--bs-orange);
+  background: var(--bs-orange-soft);
+
+  font-size: 14px;
+}
+
+.rd-bs-stat-info {
+  min-width: 0;
+
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.rd-bs-stat-info span {
+  overflow: hidden;
+
+  color: var(--bs-muted);
+  font-size: 9px;
+  font-weight: 650;
+
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rd-bs-stat-info strong {
+  color: #2f3b44;
+  font-size: 15px;
+  line-height: 1;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Individual call type accents */
+
+.rd-bs-stat-service .rd-bs-stat-icon {
+  color: #d95f00;
+  border-color: #f1d2bc;
+  background: #fff3e8;
+}
+
+.rd-bs-stat-welcome .rd-bs-stat-icon {
+  color: #2878b9;
+  border-color: #c9dff2;
+  background: #eef6fc;
+}
+
+.rd-bs-stat-sa .rd-bs-stat-icon {
+  color: #197345;
+  border-color: #c7e7d4;
+  background: #edf8f1;
+}
+
+.rd-bs-stat-total .rd-bs-stat-icon {
+  color: #7453a6;
+  border-color: #ded3ed;
+  background: #f5f0fa;
+}
+
+/* =========================================================
+   MAIN WORKSPACE
+========================================================= */
+
+.rd-bs-workspace {
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 0;
+
+  display: flex;
+  flex-direction: column;
+
+  overflow: hidden;
+
+  border: 1px solid var(--bs-line);
+  border-radius: 8px;
+
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(25, 40, 55, .04);
+}
+
+/* =========================================================
+   TOOLBAR
+========================================================= */
+
+.rd-bs-toolbar {
+  flex: 0 0 auto;
+  min-width: 0;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+
+  padding: 7px 10px;
+
+  border-bottom: 1px solid #e8edf1;
+  background: #fff;
+}
+
+.rd-bs-toolbar-title {
+  min-width: 0;
+
+  display: flex;
+  align-items: center;
+  gap: 7px;
+
+  color: #45525d;
+  font-size: 10px;
+}
+
+.rd-bs-toolbar-title > svg {
+  flex: 0 0 auto;
+  color: var(--bs-orange);
+  font-size: 13px;
+}
+
+.rd-bs-toolbar-title strong {
+  color: #34414b;
+  font-size: 10px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.rd-bs-toolbar-title span {
+  padding: 4px 7px;
+
+  border: 1px solid #f1d2bc;
+  border-radius: 4px;
+
+  color: var(--bs-orange-dark);
+  background: var(--bs-orange-soft);
+
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.rd-bs-toolbar-right {
+  min-width: 0;
+
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+/* =========================================================
+   DATE FILTERS
+========================================================= */
+
+.rd-bs-date-filter {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.rd-bs-date-field {
+  min-width: 120px;
+
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.rd-bs-date-field label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
+  color: #718096;
+  font-size: 9px;
+  font-weight: 650;
+}
+
+.rd-bs-date-field label svg {
+  color: var(--bs-orange);
+  font-size: 10px;
+}
+
+.rd-bs-date-field input {
+  width: 100%;
+  height: 27px;
+  min-width: 0;
+
+  padding: 2px 6px;
+
+  border: 1px solid #dce2e7;
+  border-radius: 4px;
+
+  outline: 0;
+
+  color: #34414b;
+  background: #fff;
+
+  font: inherit;
+  font-size: 9px;
+}
+
+.rd-bs-date-field input:focus {
+  border-color: #e9a16a;
+  box-shadow: 0 0 0 2px rgba(239,108,0,.09);
+}
+
+/* =========================================================
+   BRANCH FILTER
+========================================================= */
+
+.rd-bs-branch-filter {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.rd-bs-branch-trigger {
+  height: 27px;
+  min-width: 115px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+
+  padding: 0 8px;
+
+  border: 1px solid #dce2e7;
+  border-radius: 4px;
+
+  color: #56636e;
+  background: #fff;
+
+  font: inherit;
+  font-size: 9px;
+  font-weight: 650;
+
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.rd-bs-branch-trigger:hover,
+.rd-bs-branch-trigger.active {
+  color: var(--bs-orange-dark);
+  border-color: #edbd9b;
+  background: #fff8f2;
+}
+
+.rd-bs-branch-trigger > svg:first-child {
+  color: var(--bs-orange);
+}
+
+.rd-bs-branch-trigger .rotated {
+  transform: rotate(180deg);
+}
+
+.rd-bs-branch-trigger > svg {
+  transition: transform .15s ease;
+}
+
+/* Dropdown */
+
+.rd-bs-dropdown {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  z-index: 100;
+
+  width: 240px;
+  max-width: min(280px, 85vw);
+  max-height: 320px;
+
+  display: flex;
+  flex-direction: column;
+
+  overflow: hidden;
+
+  border: 1px solid #dce2e7;
+  border-radius: 6px;
+
+  background: #fff;
+  box-shadow: 0 6px 18px rgba(25, 40, 55, .15);
+}
+
+.rd-bs-option {
+  min-height: 31px;
+
+  display: flex;
+  align-items: center;
+  gap: 7px;
+
+  padding: 6px 9px;
+
+  color: #56636e;
+  font-size: 10px;
+
+  cursor: pointer;
+}
+
+.rd-bs-option:hover {
+  background: #fff8f2;
+}
+
+.rd-bs-option input {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+
+  margin: 0;
+
+  accent-color: var(--bs-orange);
+  cursor: pointer;
+}
+
+.rd-bs-option span {
+  flex: 1;
+  min-width: 0;
+}
+
+.rd-bs-option small {
+  margin-left: 6px;
+  color: #929da6;
+  font-size: 9px;
+}
+
+.rd-bs-select-all {
+  flex: 0 0 auto;
+
+  border-bottom: 1px solid #edf0f2;
+
+  color: #34414b;
+  font-weight: 750;
+}
+
+.rd-bs-options-list {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.rd-bs-checked {
+  flex: 0 0 auto;
+  color: var(--bs-orange);
+  font-size: 12px;
+}
+
+.rd-bs-no-branches {
+  padding: 15px;
+  color: #929da6;
+  text-align: center;
+  font-size: 10px;
+}
+
+/* =========================================================
+   APPLY / RESET BUTTONS
+========================================================= */
+
+.rd-bs-apply,
+.rd-bs-reset {
+  height: 27px;
+  flex: 0 0 auto;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+
+  padding: 0 9px;
+
+  border: 1px solid #e2e7eb;
+  border-radius: 5px;
+
+  color: #586570;
+  background: #fff;
+
+  font: inherit;
+  font-size: 9px;
+  font-weight: 700;
+
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.rd-bs-apply {
+  color: #fff;
+  border-color: var(--bs-orange);
+  background: var(--bs-orange);
+}
+
+.rd-bs-apply:hover:not(:disabled) {
+  border-color: var(--bs-orange-dark);
+  background: var(--bs-orange-dark);
+}
+
+.rd-bs-reset:hover:not(:disabled) {
+  color: var(--bs-orange-dark);
+  border-color: #edbd9b;
+  background: #fff8f2;
+}
+
+.rd-bs-apply:disabled,
+.rd-bs-reset:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+/* =========================================================
+   SELECTED BRANCH CHIPS
+========================================================= */
+
+.rd-bs-selected {
+  flex: 0 0 auto;
+  min-width: 0;
+
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+
+  padding: 6px 10px;
+
+  border-bottom: 1px solid #edf0f2;
+  background: #fffaf6;
+}
+
+.rd-bs-selected > span:first-child {
+  margin-right: 3px;
+  color: #929da6;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .5px;
+}
+
+.rd-bs-selected-chip {
+  padding: 3px 7px;
+
+  border: 1px solid #f1d2bc;
+  border-radius: 4px;
+
+  color: var(--bs-orange-dark);
+  background: var(--bs-orange-soft);
+
+  font-size: 9px;
+  font-weight: 700;
+}
+
+/* =========================================================
+   THREE TABLES WRAPPER
+========================================================= */
+
+.rd-bs-tables {
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+
+  flex: 1 1 0;
+
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  padding: 8px;
+
+  overflow-y: auto;
+  overflow-x: hidden;
+
+  scrollbar-width: thin;
+  scrollbar-color: #c6cdd3 #f4f6f8;
+}
+
+/* =========================================================
+   INDIVIDUAL CALL TYPE PANELS
+========================================================= */
+
+.rd-bs-panel {
+  width: 100%;
+  min-width: 0;
+
+  flex: 0 0 auto;
+
+  display: flex;
+  flex-direction: column;
+
+  overflow: hidden;
+
+  border: 1px solid var(--bs-line);
+  border-radius: 7px;
+
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(25, 40, 55, .035);
+}
+
+.rd-bs-panel-header {
+  min-height: 39px;
+  flex: 0 0 auto;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+
+  padding: 5px 9px;
+
+  border-bottom: 1px solid #e8edf1;
+  background: #fff;
+}
+
+.rd-bs-panel-title {
+  min-width: 0;
+
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.rd-bs-panel-icon {
+  width: 27px;
+  height: 27px;
+  flex: 0 0 27px;
+
+  display: grid;
+  place-items: center;
+
+  border: 1px solid #f1d2bc;
+  border-radius: 5px;
+
+  color: var(--bs-orange);
+  background: var(--bs-orange-soft);
+
+  font-size: 12px;
+}
+
+.rd-bs-panel-title > div:last-child {
+  min-width: 0;
+
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rd-bs-panel-title strong {
+  color: #34414b;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.rd-bs-panel-title small {
+  color: #89949d;
+  font-size: 9px;
+}
+
+.rd-bs-panel-total {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+
+  white-space: nowrap;
+}
+
+.rd-bs-panel-total span {
+  color: #89949d;
+  font-size: 9px;
+}
+
+.rd-bs-panel-total strong {
+  color: var(--bs-orange-dark);
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Panel type icon variations */
+
+.rd-bs-panel-welcome .rd-bs-panel-icon {
+  color: #2878b9;
+  border-color: #c9dff2;
+  background: #eef6fc;
+}
+
+.rd-bs-panel-sa .rd-bs-panel-icon {
+  color: #197345;
+  border-color: #c7e7d4;
+  background: #edf8f1;
+}
+
+/* =========================================================
+   TABLE SCROLL AREA
+========================================================= */
+
+.rd-bs-table-container {
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+
+  /* Each table gets its own compact scrolling region */
+  height: 215px;
+  max-height: 215px;
+
+  flex: 0 0 215px;
+
+  overflow: auto;
+
+  scrollbar-width: thin;
+  scrollbar-color: #c6cdd3 #f4f6f8;
+}
+
+/* =========================================================
+   BRANCH STATUS TABLE
+========================================================= */
+
+.rd-bs-table {
+  width: max-content;
+  min-width: 100%;
+
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: auto;
+
+  color: #394650;
+  background: #fff;
+
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.rd-bs-table th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+
+  height: 34px;
+  padding: 5px 7px;
+
+  border-right: 1px solid #e5e9ed;
+  border-bottom: 1px solid #e3e7eb;
+
+  color: #45525d;
+  background: #f5f7f9;
+
+  font-size: 9px;
+  font-weight: 750;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.rd-bs-table td {
+  height: 31px;
+  padding: 5px 8px;
+
+  border-right: 1px solid #edf0f2;
+  border-bottom: 1px solid #edf0f2;
+
+  color: #46545e;
+  background: #fff;
+
+  font-size: 9.5px;
+  line-height: 1.3;
+  text-align: center;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.rd-bs-table tbody tr:nth-child(even) td {
+  background: #fbfcfd;
+}
+
+.rd-bs-table tbody tr:hover td {
+  background: #fff8f2;
+}
+
+.rd-bs-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* Status group heading */
+
+.rd-bs-table th.rd-bs-status-heading {
+  color: #45525d;
+  background: #edf1f4;
+  font-size: 9px;
+  font-weight: 800;
+}
+
+/* Substatus heading */
+
+.rd-bs-table th.rd-bs-substatus-heading {
+  top: 34px;
+  z-index: 4;
+
+  min-width: 75px;
+  height: 29px;
+
+  color: #687681;
+  background: #f7f8fa;
+
+  font-size: 9px;
+  font-weight: 650;
+}
+
+/* =========================================================
+   STICKY BRANCH COLUMN
+========================================================= */
+
+.rd-bs-table .rd-bs-sticky-branch {
+  position: sticky;
+  left: 0;
+  z-index: 5;
+
+  min-width: 115px;
+  padding-left: 9px;
+  padding-right: 9px;
+
+  color: #34414b;
+  background: #f5f7f9;
+
+  text-align: left;
+  font-weight: 750;
+
+  box-shadow: 2px 0 3px rgba(25,40,55,.04);
+}
+
+.rd-bs-table thead tr:first-child .rd-bs-sticky-branch {
+  z-index: 8;
+}
+
+.rd-bs-table tbody .rd-bs-sticky-branch {
+  color: #46545e;
+  background: #fff;
+}
+
+.rd-bs-table tbody tr:nth-child(even) .rd-bs-sticky-branch {
+  background: #fbfcfd;
+}
+
+.rd-bs-table tbody tr:hover .rd-bs-sticky-branch {
+  background: #fff8f2;
+}
+
+.rd-bs-branch-name {
+  color: #34414b;
+  font-size: 9.5px;
+  font-weight: 750;
+}
+
+/* =========================================================
+   NUMBER CELLS
+========================================================= */
+
+.rd-bs-number {
+  min-width: 65px;
+  color: #52616c;
+  font-size: 9.5px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+/* =========================================================
+   STICKY TOTAL COLUMN
+========================================================= */
+
+.rd-bs-table th.rd-bs-total-heading {
+  position: sticky;
+  right: 0;
+  z-index: 7;
+
+  min-width: 75px;
+
+  color: var(--bs-orange-dark);
+  background: #f5f7f9;
+
+  box-shadow: -2px 0 3px rgba(25,40,55,.04);
+}
+
+.rd-bs-table td.rd-bs-row-total {
+  position: sticky;
+  right: 0;
+  z-index: 4;
+
+  min-width: 75px;
+
+  color: var(--bs-orange-dark);
+  background: #fff;
+
+  font-size: 10px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+
+  box-shadow: -2px 0 3px rgba(25,40,55,.04);
+}
+
+.rd-bs-table tbody tr:nth-child(even) .rd-bs-row-total {
+  background: #fbfcfd;
+}
+
+.rd-bs-table tbody tr:hover .rd-bs-row-total {
+  background: #fff8f2;
+}
+
+/* =========================================================
+   GRAND TOTAL ROW
+========================================================= */
+
+.rd-bs-table .rd-bs-grand-total-row td {
+  position: sticky;
+  bottom: 0;
+  z-index: 6;
+
+  height: 34px;
+
+  color: var(--bs-orange-dark);
+  background: #fff3e8;
+
+  border-top: 1px solid #f1d2bc;
+
+  font-size: 9.5px;
+  font-weight: 800;
+}
+
+.rd-bs-table .rd-bs-grand-total-row .rd-bs-sticky-branch {
+  left: 0;
+  z-index: 9;
+  background: #fff3e8;
+}
+
+.rd-bs-table .rd-bs-grand-total-row .rd-bs-row-total {
+  right: 0;
+  z-index: 9;
+  background: #fff3e8;
+}
+
+/* =========================================================
+   EMPTY STATE
+========================================================= */
+
+.rd-bs-empty {
+  height: 100px !important;
+  padding: 20px !important;
+
+  color: #89949d !important;
+  background: #fff !important;
+
+  text-align: center !important;
+  font-size: 10px !important;
+}
+
+.rd-bs-empty svg {
+  margin-right: 7px;
+  color: var(--bs-orange);
+  vertical-align: middle;
+}
+
+/* =========================================================
+   LOADING
+========================================================= */
+
+.rd-bs-loading {
+  min-height: 130px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  color: #89949d;
+  font-size: 10px;
+}
+
+.rd-bs-loading svg {
+  color: var(--bs-orange);
+}
+
+/* =========================================================
+   PANEL FOOTER
+========================================================= */
+
+.rd-bs-panel-footer {
+  min-height: 25px;
+  flex: 0 0 auto;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+
+  padding: 4px 9px;
+
+  border-top: 1px solid #edf0f2;
+
+  color: #89949d;
+  background: #fff;
+
+  font-size: 9px;
+}
+
+/* =========================================================
+   SCROLLBARS
+========================================================= */
+
+.rd-bs-table-container::-webkit-scrollbar,
+.rd-bs-tables::-webkit-scrollbar,
+.rd-bs-dropdown::-webkit-scrollbar,
+.rd-bs-options-list::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+.rd-bs-table-container::-webkit-scrollbar-track,
+.rd-bs-tables::-webkit-scrollbar-track {
+  background: #f4f6f8;
+}
+
+.rd-bs-table-container::-webkit-scrollbar-thumb,
+.rd-bs-tables::-webkit-scrollbar-thumb {
+  border-radius: 10px;
+  background: #c6cdd3;
+}
+
+.rd-bs-table-container::-webkit-scrollbar-thumb:hover,
+.rd-bs-tables::-webkit-scrollbar-thumb:hover {
+  background: #aab4bc;
+}
+
+/* =========================================================
+   LARGE DESKTOP
+========================================================= */
+
+@media (min-width: 1200px) {
+  .rd-bs-page {
+    gap: 8px;
   }
 
-  .rd-kit-telecaller-status-page .rd-ts-filter-row {
-    flex-wrap: wrap;
+  .rd-bs-toolbar {
+    padding: 6px 9px;
   }
 
-  .rd-kit-telecaller-status-page .rd-ts-filter-buttons {
-    margin-left: 0;
+  .rd-bs-table {
+    font-size: 9.5px;
+  }
+
+  .rd-bs-table th {
+    padding: 4px 6px;
+  }
+
+  .rd-bs-table td {
+    padding: 4px 7px;
+  }
+
+  .rd-bs-table-container {
+    height: 225px;
+    max-height: 225px;
+    flex-basis: 225px;
   }
 }
 
-/* ==========================================
-   MOBILE
-========================================== */
+/* =========================================================
+   TABLET
+========================================================= */
 
-@media (max-width: 700px) {
-  .rd-kit-telecaller-status-page {
-    padding: 10px;
-    overflow: auto;
+@media (max-width: 1100px) {
+  .rd-bs-page {
+    padding: 8px;
+    gap: 7px;
   }
 
-  .rd-kit-telecaller-status-page .rd-ts-header {
+  .rd-bs-header {
     align-items: flex-start;
   }
 
-  .rd-kit-telecaller-status-page .rd-ts-heading h2 {
-    font-size: 19px;
+  .rd-bs-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .rd-kit-telecaller-status-page .rd-ts-filter-card {
-    padding: 9px;
+  .rd-bs-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
-  .rd-kit-telecaller-status-page .rd-ts-filter-row {
+  .rd-bs-toolbar-right {
+    width: 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+}
+
+/* =========================================================
+   MOBILE
+========================================================= */
+
+@media (max-width: 600px) {
+  .rd-bs-page {
+    height: calc(100vh - 56px);
+    padding: 7px;
+    gap: 7px;
+  }
+
+  .rd-bs-header {
+    align-items: flex-start;
+    gap: 7px;
+  }
+
+  .rd-bs-heading {
+    min-width: 0;
+  }
+
+  .rd-bs-heading h2 {
+    font-size: 16px;
+  }
+
+  .rd-bs-heading p {
+    font-size: 9px;
+  }
+
+  .rd-bs-header-actions {
+    gap: 5px;
+  }
+
+  .rd-bs-record-count {
+    font-size: 9px;
+  }
+
+  .rd-bs-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .rd-bs-stat {
+    min-height: 45px;
+    padding: 5px 7px;
+    gap: 6px;
+  }
+
+  .rd-bs-stat-icon {
+    width: 27px;
+    height: 27px;
+    flex-basis: 27px;
+    font-size: 11px;
+  }
+
+  .rd-bs-stat-info strong {
+    font-size: 13px;
+  }
+
+  .rd-bs-toolbar {
+    padding: 7px;
+  }
+
+  .rd-bs-toolbar-right {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 9px;
+    gap: 7px;
   }
 
-  .rd-kit-telecaller-status-page .rd-ts-date-field,
-  .rd-kit-telecaller-status-page .rd-ts-branch-field {
+  .rd-bs-date-filter {
+    grid-column: span 2;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rd-bs-date-field {
+    min-width: 0;
+  }
+
+  .rd-bs-branch-filter {
     width: 100%;
   }
 
-  .rd-kit-telecaller-status-page .rd-ts-filter-buttons {
-    grid-column: span 2;
-    padding-top: 0;
-    margin: 0;
-    justify-content: flex-start;
+  .rd-bs-branch-trigger {
+    width: 100%;
   }
 
-  .rd-kit-telecaller-status-page .rd-ts-workspace {
-    min-height: 400px;
+  .rd-bs-apply,
+  .rd-bs-reset {
+    width: 100%;
   }
 
-  .rd-kit-telecaller-status-page .rd-ts-workspace-header {
-    align-items: flex-start;
+  .rd-bs-dropdown {
+    left: 0;
+    right: auto;
   }
 
-  .rd-kit-telecaller-status-page .rd-ts-footer {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-}
-
-/* SMALL PHONES */
-
-@media (max-width: 420px) {
-  .rd-kit-telecaller-status-page {
-    padding: 8px;
+  .rd-bs-panel-header {
+    padding: 5px 7px;
   }
 
-  .rd-kit-telecaller-status-page .rd-ts-heading h2 {
-    font-size: 17px;
+  .rd-bs-table-container {
+    height: 200px;
+    max-height: 200px;
+    flex-basis: 200px;
   }
 
-  .rd-kit-telecaller-status-page .rd-ts-heading p {
-    font-size: 10px;
+  .rd-bs-tables {
+    padding: 6px;
+    gap: 7px;
   }
 
-  .rd-kit-telecaller-status-page .rd-ts-refresh {
-    padding: 7px 9px;
-    font-size: 10px;
-  }
-
-  .rd-kit-telecaller-status-page .rd-ts-workspace-title {
-    flex-wrap: wrap;
-  }
-
-  .rd-kit-telecaller-status-page .rd-ts-workspace-total {
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 2px;
+  .rd-bs-panel-footer {
+    font-size: 8px;
   }
 }
 
-
-
-/* ==========================================
-   THREE SEPARATE CALL TYPE TABLES
-========================================== */
-
-.rd-kit-telecaller-status-page {
-  overflow-y: auto;
-  overflow-x: hidden;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-tables-list {
-  flex: 1;
-  min-height: 0;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  overflow: visible;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-tables-list .rd-ts-workspace {
-  flex: 0 0 auto;
-  width: 100%;
-  min-height: 220px;
-  max-height: 390px;
-  overflow: hidden;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-tables-list .rd-ts-workspace-header {
-  min-height: 40px;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-tables-list .rd-ts-table-container {
-  min-height: 150px;
-  overflow: auto;
-}
-
-.rd-kit-telecaller-status-page .rd-ts-tables-list .rd-ts-footer {
-  min-height: 32px;
-}
-
-/* Individual table title */
-
-.rd-kit-telecaller-status-page
-.rd-ts-tables-list
-.rd-ts-workspace-title strong {
-  color: #333;
-  font-size: 11px;
-}
-
-/* Keep table headings visible while scrolling */
-
-.rd-kit-telecaller-status-page
-.rd-ts-tables-list
-.rd-ts-table th {
-  position: sticky;
-  top: 0;
-}
-
-.rd-kit-telecaller-status-page
-.rd-ts-tables-list
-.rd-ts-table .rd-ts-substatus-heading {
-  top: 37px;
-}
-
-/* Mobile */
-
-@media (max-width: 700px) {
-  .rd-kit-telecaller-status-page {
-    overflow-y: auto;
+@media (max-width: 380px) {
+  .rd-bs-heading h2 {
+    font-size: 15px;
   }
 
-  .rd-kit-telecaller-status-page .rd-ts-tables-list {
-    overflow: visible;
+  .rd-bs-record-count {
+    padding: 4px 6px;
   }
 
-  .rd-kit-telecaller-status-page
-  .rd-ts-tables-list
-  .rd-ts-workspace {
-    min-height: 230px;
-    max-height: 350px;
+  .rd-bs-refresh {
+    padding: 0 7px;
+    font-size: 9px;
+  }
+
+  .rd-bs-panel-total {
+    gap: 4px;
+  }
+
+  .rd-bs-panel-total span {
+    font-size: 8px;
+  }
+
+  .rd-bs-panel-total strong {
+    font-size: 11px;
   }
 }

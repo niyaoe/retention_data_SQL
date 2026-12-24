@@ -81,6 +81,12 @@ function Sidebar({ user, collapsed, mobileOpen, onClose, onToggle }) {
       roles: ["admin", "user", "manager"],
     },
     {
+      title: "Reception Tracker",
+      path: "/reception-tracker",
+      icon: <FiClipboard />,
+      roles: ["admin", "user", "manager"],
+    },
+    {
       title: "Follow-up Dashboard",
       path: "/followups",
       icon: <FiPhoneCall />,
