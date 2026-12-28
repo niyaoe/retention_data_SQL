@@ -1192,6 +1192,11 @@ DATE_FORMAT(new_rsa_end_date, '%Y-%m-%d') AS new_rsa_end_date,
                 new_phone_number,
                 old_pincode,
                 new_pincode,
+
+                old_present_district,
+                new_present_district,
+
+
                 old_customer_voice,
                 new_customer_voice,
 
@@ -1545,6 +1550,15 @@ const getFollowups = async (req, res) => {
 
         const contactDate = req.query.contactDate || null;
 
+        const bookingDate = req.query.bookingDate || null;
+
+        if (bookingDate && !isValidDateOnly(bookingDate)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid booking date",
+            });
+        }
+
         if (contactDate && !isValidDateOnly(contactDate)) {
             return res.status(400).json({
                 success: false,
@@ -1734,6 +1748,11 @@ const getFollowups = async (req, res) => {
         if (contactDate) {
             where.push("c.contact_date = ?");
             params.push(contactDate);
+        }
+
+        if (bookingDate) {
+            where.push("c.booking_date = ?");
+            params.push(bookingDate);
         }
 
         const whereSQL = where.length
@@ -2232,6 +2251,7 @@ const getWelcomeCall = async (req, res) => {
 DATE_FORMAT(w.rsa_end_date, '%Y-%m-%d') AS rsa_end_date,
                 w.phone_number,
                 w.pincode,
+                w.present_district,
                 w.customer_voice,
                 w.d1_remarks,
                 w.updated_by,
@@ -2281,6 +2301,7 @@ const saveWelcomeCall = async (req, res) => {
             rsaEndDate,
             phoneNumber,
             pincode,
+            presentDistrict,
             customerVoice,
 
         } = req.body;
@@ -2322,6 +2343,38 @@ const saveWelcomeCall = async (req, res) => {
 
         const cleanPhone = String(phoneNumber || "").replace(/\D/g, "");
         const cleanPincode = String(pincode || "").replace(/\D/g, "");
+
+        const KERALA_DISTRICTS = [
+            "Thiruvananthapuram",
+            "Kollam",
+            "Pathanamthitta",
+            "Alappuzha",
+            "Kottayam",
+            "Idukki",
+            "Ernakulam",
+            "Thrissur",
+            "Palakkad",
+            "Malappuram",
+            "Kozhikode",
+            "Wayanad",
+            "Kannur",
+            "Kasaragod",
+            "Other State",
+        ];
+
+        const cleanPresentDistrict =
+            String(presentDistrict || "").trim() || null;
+
+        if (
+            cleanPresentDistrict &&
+            !KERALA_DISTRICTS.includes(cleanPresentDistrict)
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid present district",
+            });
+        }
+
         const cleanVoice = String(customerVoice || "").trim() || null;
 
 
@@ -2502,6 +2555,7 @@ DATE_FORMAT(w.rsa_end_date, '%Y-%m-%d') AS old_rsa_end_date
             rsaEndDate: old.old_rsa_end_date || null,
             phoneNumber: old.phone_number || null,
             pincode: old.pincode || null,
+            presentDistrict: old.present_district || null,
             customerVoice: old.customer_voice || null,
             d1Remarks: old.d1_remarks || "",
         };
@@ -2516,6 +2570,7 @@ DATE_FORMAT(w.rsa_end_date, '%Y-%m-%d') AS old_rsa_end_date
             rsaEndDate: cleanRsaEndDate,
             phoneNumber: cleanPhone || null,
             pincode: cleanPincode || null,
+            presentDistrict: cleanPresentDistrict,
             customerVoice: cleanVoice,
             d1Remarks: cleanD1Remarks,
         };
@@ -2559,6 +2614,10 @@ DATE_FORMAT(w.rsa_end_date, '%Y-%m-%d') AS old_rsa_end_date
             changedFields.push("pincode");
         }
 
+        if (oldValues.presentDistrict !== newValues.presentDistrict) {
+            changedFields.push("presentDistrict");
+        }
+
         if (oldValues.customerVoice !== newValues.customerVoice) {
             changedFields.push("customerVoice");
         }
@@ -2584,6 +2643,7 @@ DATE_FORMAT(w.rsa_end_date, '%Y-%m-%d') AS old_rsa_end_date
 rsa_end_date = ?,
                 phone_number = ?,
                 pincode = ?,
+                present_district = ?,
                 customer_voice = ?,
                 d1_remarks = ?,
                 updated_by = ?,
@@ -2600,6 +2660,7 @@ rsa_end_date = ?,
             cleanRsaEndDate,
             cleanPhone || null,
             cleanPincode || null,
+            cleanPresentDistrict,
             cleanVoice,
             cleanD1Remarks,
             updatedBy,
@@ -2641,6 +2702,8 @@ new_rsa_end_date,
                     new_phone_number,
                     old_pincode,
                     new_pincode,
+                    old_present_district,
+new_present_district,
                     old_customer_voice,
                     new_customer_voice,
                     old_d1_remarks,
@@ -2652,7 +2715,7 @@ new_rsa_end_date,
     ?, ?, 'WELCOME',
     ?, ?, ?, ?, ?, ?,
     ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-    ?, ?, ?, ?, ?, ?, ?, ?, ?
+    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
 )
             `, [
                 caseId,
@@ -2675,6 +2738,8 @@ new_rsa_end_date,
                 newValues.phoneNumber,
                 oldValues.pincode,
                 newValues.pincode,
+                oldValues.presentDistrict,
+                newValues.presentDistrict,
                 oldValues.customerVoice,
                 newValues.customerVoice,
                 oldValues.d1Remarks,
@@ -3490,6 +3555,15 @@ const getSAFollowups = async (req, res) => {
         const followupDate = req.query.followupDate || null;
         const contactDate = req.query.contactDate || null;
 
+        const bookingDate = req.query.bookingDate || null;
+
+        if (bookingDate && !isValidDateOnly(bookingDate)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid booking date",
+            });
+        }
+
         if (followupDate) {
             if (!isValidDateOnly(followupDate)) {
                 return res.status(400).json({
@@ -3512,6 +3586,11 @@ const getSAFollowups = async (req, res) => {
 
             where.push("sa.contact_date = ?");
             params.push(contactDate);
+        }
+
+        if (bookingDate) {
+            where.push("cc.booking_date = ?");
+            params.push(bookingDate);
         }
 
         const whereSQL = where.length
@@ -3540,6 +3619,10 @@ const getSAFollowups = async (req, res) => {
                     sa.followup_date, '%Y-%m-%d'
                 ) AS followup_date,
 
+                DATE_FORMAT(
+    cc.booking_date, '%Y-%m-%d'
+) AS booking_date,
+
                 sa.phone_number,
                 sa.pincode,
                 sa.sa_remarks,
@@ -3553,6 +3636,9 @@ const getSAFollowups = async (req, res) => {
                 sa.updated_at
 
             FROM chassis_sa_calls sa
+
+LEFT JOIN chassis_call_cases cc
+    ON cc.id = sa.case_id
 
             LEFT JOIN sa_call_statuses s
                 ON s.id = sa.status_id
@@ -3593,10 +3679,14 @@ const getSAFollowups = async (req, res) => {
 
         const [countRows] = await pool.query(
             `
-            SELECT COUNT(*) AS total
-            FROM chassis_sa_calls sa
-            ${whereSQL}
-            `,
+    SELECT COUNT(*) AS total
+    FROM chassis_sa_calls sa
+
+    LEFT JOIN chassis_call_cases cc
+        ON cc.id = sa.case_id
+
+    ${whereSQL}
+    `,
             params
         );
 

@@ -26,8 +26,10 @@ function ServiceActionMaster() {
   const [complaintDescription, setComplaintDescription] = useState("");
   const [locationName, setLocationName] = useState("");
   const [subSegment, setSubSegment] = useState("");
+  const [modelName, setModelName] = useState("");
   const [locationOptions, setLocationOptions] = useState([]);
   const [subSegmentOptions, setSubSegmentOptions] = useState([]);
+  const [modelNameOptions, setModelNameOptions] = useState([]);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -43,6 +45,7 @@ function ServiceActionMaster() {
     descriptionValue = complaintDescription,
     locationValue = locationName,
     subSegmentValue = subSegment,
+    modelNameValue = modelName,
   ) => {
     const currentRequest = ++requestId.current;
 
@@ -59,6 +62,7 @@ function ServiceActionMaster() {
           complaintDescription: descriptionValue.trim(),
           locationName: locationValue.trim(),
           subSegment: subSegmentValue.trim(),
+          modelName: modelNameValue.trim(),
         },
       });
 
@@ -90,7 +94,7 @@ function ServiceActionMaster() {
 
   // Initial load.
   useEffect(() => {
-    fetchRecords(1, "", "", "", "", "");
+    fetchRecords(1, "", "", "", "", "", "");
   }, []);
 
   useEffect(() => {
@@ -100,6 +104,7 @@ function ServiceActionMaster() {
 
         setLocationOptions(response.data.locations || []);
         setSubSegmentOptions(response.data.subSegments || []);
+        setModelNameOptions(response.data.modelNames || []);
       } catch (error) {
         console.error("Failed to load filter options:", error);
       }
@@ -122,11 +127,18 @@ function ServiceActionMaster() {
         complaintDescription,
         locationName,
         subSegment,
+        modelName,
       );
     }, 350);
 
     return () => clearTimeout(timer);
-  }, [complaintCode, complaintDescription, locationName, subSegment]);
+  }, [
+    complaintCode,
+    complaintDescription,
+    locationName,
+    subSegment,
+    modelName,
+  ]);
 
   const handleSearch = (event) => {
     event.preventDefault();
@@ -138,6 +150,7 @@ function ServiceActionMaster() {
     setComplaintDescription("");
     setLocationName("");
     setSubSegment("");
+    setModelName("");
   };
   const formatDate = (value) => {
     if (!value) return "—";
@@ -167,7 +180,8 @@ function ServiceActionMaster() {
     complaintCode.trim() ||
     complaintDescription.trim() ||
     locationName.trim() ||
-    subSegment.trim();
+    subSegment.trim() ||
+    modelName.trim();
 
   return (
     <section className="rd-kit-service-action-master">
@@ -325,7 +339,24 @@ function ServiceActionMaster() {
                     </div>
                   </th>
 
-                  <th>Model Name</th>
+                  <th>
+                    <div className="sam-master-filter">
+                      <span>Model Name</span>
+
+                      <select
+                        value={modelName}
+                        onChange={(e) => setModelName(e.target.value)}
+                      >
+                        <option value="">All Models</option>
+
+                        {modelNameOptions.map((model) => (
+                          <option key={model} value={model}>
+                            {model}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </th>
 
                   <th>
                     <div className="sam-master-filter">

@@ -39,10 +39,20 @@ const getServiceActionMasterFilters = async (req, res) => {
       ORDER BY mm.sub_segment
     `);
 
+    const [modelNames] = await pool.query(`
+  SELECT DISTINCT
+    TRIM(model_name) AS value
+  FROM service_action
+  WHERE model_name IS NOT NULL
+    AND TRIM(model_name) <> ''
+  ORDER BY value
+`);
+
     return res.json({
       success: true,
       locations: locations.map((item) => item.value),
       subSegments: subSegments.map((item) => item.value),
+      modelNames: modelNames.map((item) => item.value),
     });
   } catch (error) {
     console.error("Service Action Master Filters Error:", error);
@@ -73,6 +83,7 @@ const getServiceActionMaster = async (req, res) => {
     ).trim();
     const locationName = String(req.query.locationName || "").trim();
     const subSegment = String(req.query.subSegment || "").trim();
+    const modelName = String(req.query.modelName || "").trim();
 
     const conditions = [
       "sa.chassis IS NOT NULL",
@@ -174,6 +185,18 @@ const getServiceActionMaster = async (req, res) => {
   `);
 
       params.push(`%${subSegment}%`);
+    }
+
+    // Model name filter
+    if (modelName) {
+      conditions.push(`
+    CONVERT(sa.model_name USING utf8mb4)
+      COLLATE utf8mb4_unicode_ci LIKE
+    CONVERT(? USING utf8mb4)
+      COLLATE utf8mb4_unicode_ci
+  `);
+
+      params.push(`%${modelName}%`);
     }
 
     // Complaint code and description must match the same complaint row.

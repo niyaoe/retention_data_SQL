@@ -95,13 +95,11 @@ const createSAStatus = async (req, res) => {
       `INSERT INTO sa_call_statuses (status_name, created_by) VALUES (?, ?)`,
       [name, String(req.user.id)],
     );
-    res
-      .status(201)
-      .json({
-        success: true,
-        message: "SA status created",
-        status: { id: result.insertId, status_name: name },
-      });
+    res.status(201).json({
+      success: true,
+      message: "SA status created",
+      status: { id: result.insertId, status_name: name },
+    });
   } catch (error) {
     console.error("Create SA status error:", error);
     res
@@ -171,12 +169,10 @@ const createSASubstatus = async (req, res) => {
     const statusId = Number(req.body.statusId);
     const name = String(req.body.substatusName || "").trim();
     if (!Number.isInteger(statusId) || statusId <= 0 || !name)
-      return res
-        .status(400)
-        .json({
-          success: false,
-          message: "Status and substatus name are required",
-        });
+      return res.status(400).json({
+        success: false,
+        message: "Status and substatus name are required",
+      });
     const [statuses] = await pool.query(
       `SELECT id FROM sa_call_statuses WHERE id = ? AND is_active = 1`,
       [statusId],
@@ -197,17 +193,15 @@ const createSASubstatus = async (req, res) => {
       `INSERT INTO sa_call_substatuses (status_id, substatus_name, created_by) VALUES (?, ?, ?)`,
       [statusId, name, String(req.user.id)],
     );
-    res
-      .status(201)
-      .json({
-        success: true,
-        message: "SA substatus created",
-        substatus: {
-          id: result.insertId,
-          status_id: statusId,
-          substatus_name: name,
-        },
-      });
+    res.status(201).json({
+      success: true,
+      message: "SA substatus created",
+      substatus: {
+        id: result.insertId,
+        status_id: statusId,
+        substatus_name: name,
+      },
+    });
   } catch (error) {
     console.error("Create SA substatus error:", error);
     res
@@ -245,12 +239,10 @@ const updateSASubstatus = async (req, res) => {
         [rows[0].status_id, name, id],
       );
       if (duplicate.length)
-        return res
-          .status(409)
-          .json({
-            success: false,
-            message: "This SA substatus already exists",
-          });
+        return res.status(409).json({
+          success: false,
+          message: "This SA substatus already exists",
+        });
       updates.push("substatus_name = ?");
       values.push(name);
     }
@@ -284,12 +276,10 @@ const getSACall = async (req, res) => {
       req.user.role === "manager" &&
       !(await canManagerAccessCase(req.user.id, chassisNumber))
     ) {
-      return res
-        .status(403)
-        .json({
-          success: false,
-          message: "You do not have access to this record",
-        });
+      return res.status(403).json({
+        success: false,
+        message: "You do not have access to this record",
+      });
     }
     const [rows] = await pool.query(
       `SELECT sa.id, sa.case_id, sa.chassis_number, sa.status_id, sa.substatus_id,
@@ -297,7 +287,7 @@ const getSACall = async (req, res) => {
               DATE_FORMAT(sa.contact_date, '%Y-%m-%d') AS contact_date,
               DATE_FORMAT(sa.followup_date, '%Y-%m-%d') AS followup_date,
               DATE_FORMAT(sa.booking_date, '%Y-%m-%d') AS booking_date,
-              sa.phone_number, sa.pincode, sa.sa_remarks,
+              sa.phone_number, sa.pincode, sa.present_district, sa.sa_remarks,
               sa.updated_by, sa.updated_by_name, sa.created_at, sa.updated_at
        FROM chassis_sa_calls sa
        LEFT JOIN sa_call_statuses s ON s.id = sa.status_id
@@ -330,6 +320,34 @@ const saveSACall = async (req, res) => {
     const phoneNumber =
       String(req.body.phoneNumber || "").replace(/\D/g, "") || null;
     const pincode = String(req.body.pincode || "").replace(/\D/g, "") || null;
+    const presentDistrict =
+      String(req.body.presentDistrict || "").trim() || null;
+
+    const allowedDistricts = [
+      "Thiruvananthapuram",
+      "Kollam",
+      "Pathanamthitta",
+      "Alappuzha",
+      "Kottayam",
+      "Idukki",
+      "Ernakulam",
+      "Thrissur",
+      "Palakkad",
+      "Malappuram",
+      "Kozhikode",
+      "Wayanad",
+      "Kannur",
+      "Kasaragod",
+      "Other State",
+    ];
+
+    if (presentDistrict && !allowedDistricts.includes(presentDistrict)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid present district",
+      });
+    }
+
     const saRemarks = String(req.body.saRemarks || "").trim() || null;
 
     if (!chassisNumber)
@@ -341,12 +359,10 @@ const saveSACall = async (req, res) => {
         .status(400)
         .json({ success: false, message: "Select a valid SA Call status" });
     if (substatusId && !statusId)
-      return res
-        .status(400)
-        .json({
-          success: false,
-          message: "Select SA Status before SA Substatus",
-        });
+      return res.status(400).json({
+        success: false,
+        message: "Select SA Status before SA Substatus",
+      });
     if (statusId !== null && (!Number.isInteger(statusId) || statusId <= 0))
       return res
         .status(400)
@@ -359,19 +375,15 @@ const saveSACall = async (req, res) => {
         .status(400)
         .json({ success: false, message: "Invalid SA substatus" });
     if (phoneNumber && !/^\d{10}$/.test(phoneNumber))
-      return res
-        .status(400)
-        .json({
-          success: false,
-          message: "Phone number must contain exactly 10 digits",
-        });
+      return res.status(400).json({
+        success: false,
+        message: "Phone number must contain exactly 10 digits",
+      });
     if (pincode && !/^\d{6}$/.test(pincode))
-      return res
-        .status(400)
-        .json({
-          success: false,
-          message: "Pincode must contain exactly 6 digits",
-        });
+      return res.status(400).json({
+        success: false,
+        message: "Pincode must contain exactly 6 digits",
+      });
     const validDate = (value) => {
       if (value === null) return true;
       if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value))
@@ -395,12 +407,10 @@ const saveSACall = async (req, res) => {
       });
     }
     if (callStatus === "Follow-up" && !followupDate)
-      return res
-        .status(400)
-        .json({
-          success: false,
-          message: "Follow-up date is required for Follow-up status",
-        });
+      return res.status(400).json({
+        success: false,
+        message: "Follow-up date is required for Follow-up status",
+      });
 
     connection = await pool.getConnection();
     await connection.beginTransaction();
@@ -412,12 +422,10 @@ const saveSACall = async (req, res) => {
     ) {
       await connection.rollback();
       transactionStarted = false;
-      return res
-        .status(403)
-        .json({
-          success: false,
-          message: "You do not have access to this record",
-        });
+      return res.status(403).json({
+        success: false,
+        message: "You do not have access to this record",
+      });
     }
 
     if (statusId !== null) {
@@ -428,12 +436,10 @@ const saveSACall = async (req, res) => {
       if (!rows.length) {
         await connection.rollback();
         transactionStarted = false;
-        return res
-          .status(400)
-          .json({
-            success: false,
-            message: "Selected SA status is inactive or invalid",
-          });
+        return res.status(400).json({
+          success: false,
+          message: "Selected SA status is inactive or invalid",
+        });
       }
     }
     if (substatusId !== null) {
@@ -444,12 +450,10 @@ const saveSACall = async (req, res) => {
       if (!rows.length) {
         await connection.rollback();
         transactionStarted = false;
-        return res
-          .status(400)
-          .json({
-            success: false,
-            message: "Selected SA substatus is invalid",
-          });
+        return res.status(400).json({
+          success: false,
+          message: "Selected SA substatus is invalid",
+        });
       }
     }
 
@@ -503,6 +507,7 @@ const saveSACall = async (req, res) => {
       bookingDate: old.old_booking_date || null,
       phoneNumber: old.phone_number || null,
       pincode: old.pincode || null,
+      presentDistrict: old.present_district || null,
       saRemarks: old.sa_remarks || null,
     };
     const newValues = {
@@ -514,6 +519,7 @@ const saveSACall = async (req, res) => {
       bookingDate,
       phoneNumber,
       pincode,
+      presentDistrict,
       saRemarks,
     };
     const changedFields = [];
@@ -526,6 +532,7 @@ const saveSACall = async (req, res) => {
       "bookingDate",
       "phoneNumber",
       "pincode",
+      "presentDistrict",
       "saRemarks",
     ]) {
       if (oldValues[key] !== newValues[key]) changedFields.push(key);
@@ -535,10 +542,11 @@ const saveSACall = async (req, res) => {
     const updatedByName = req.user.name || req.user.fullName || "Unknown";
     await connection.query(
       `UPDATE chassis_sa_calls
-       SET status_id = ?, substatus_id = ?, call_status = ?, contact_date = ?,
-           followup_date = ?, booking_date = ?, phone_number = ?, pincode = ?, sa_remarks = ?,
-           updated_by = ?, updated_by_name = ?, updated_at = CURRENT_TIMESTAMP
-       WHERE id = ?`,
+   SET status_id = ?, substatus_id = ?, call_status = ?, contact_date = ?,
+       followup_date = ?, booking_date = ?, phone_number = ?, pincode = ?,
+       present_district = ?, sa_remarks = ?,
+       updated_by = ?, updated_by_name = ?, updated_at = CURRENT_TIMESTAMP
+   WHERE id = ?`,
       [
         statusId,
         substatusId,
@@ -548,6 +556,7 @@ const saveSACall = async (req, res) => {
         bookingDate,
         phoneNumber,
         pincode,
+        presentDistrict,
         saRemarks,
         updatedBy,
         updatedByName,
@@ -567,9 +576,9 @@ const saveSACall = async (req, res) => {
           old_status, new_status, old_substatus, new_substatus,
           old_call_status, new_call_status,
           old_contact_date, new_contact_date, old_followup_date, new_followup_date, old_booking_date, new_booking_date,
-          old_phone_number, new_phone_number, old_pincode, new_pincode,
+          old_phone_number, new_phone_number, old_pincode, new_pincode, old_present_district, new_present_district,
           old_sa_remarks, new_sa_remarks, changed_fields, updated_by, updated_by_name
-        ) VALUES (?, ?, 'SA', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, 'SA', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           caseId,
           chassisNumber,
@@ -589,6 +598,8 @@ const saveSACall = async (req, res) => {
           newValues.phoneNumber,
           oldValues.pincode,
           newValues.pincode,
+          oldValues.presentDistrict,
+          newValues.presentDistrict,
           oldValues.saRemarks,
           newValues.saRemarks,
           JSON.stringify(changedFields),

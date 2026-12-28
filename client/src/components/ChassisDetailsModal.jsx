@@ -42,6 +42,24 @@ const initialSalesForm = {
   postalCode: "",
 };
 
+const KERALA_DISTRICTS = [
+  "Thiruvananthapuram",
+  "Kollam",
+  "Pathanamthitta",
+  "Alappuzha",
+  "Kottayam",
+  "Idukki",
+  "Ernakulam",
+  "Thrissur",
+  "Palakkad",
+  "Malappuram",
+  "Kozhikode",
+  "Wayanad",
+  "Kannur",
+  "Kasaragod",
+  "Other State",
+];
+
 function ChassisDetailsModal({ chassisNumber, onClose }) {
   const [record, setRecord] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -90,6 +108,7 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
     bookingDate: "",
     phoneNumber: "",
     pincode: "",
+    presentDistrict: "",
     callStatus: "",
     saRemarks: "",
   });
@@ -103,6 +122,7 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
     rsaEndDate: "",
     phoneNumber: "",
     pincode: "",
+    presentDistrict: "",
     callStatus: "",
     customerVoice: "",
     d1Remarks: "",
@@ -212,6 +232,7 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
           followupDate: "",
           phoneNumber: "",
           pincode: "",
+          presentDistrict: "",
           callStatus: "Feedback",
           customerVoice: "",
           d1Remarks: "",
@@ -229,6 +250,7 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
           bookingDate: "",
           phoneNumber: "",
           pincode: "",
+          presentDistrict: "",
           callStatus: "",
           saRemarks: "",
         });
@@ -312,6 +334,7 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
             rsaEndDate: currentWelcome?.rsa_end_date || "",
             phoneNumber: currentWelcome?.phone_number || "",
             pincode: currentWelcome?.pincode || "",
+            presentDistrict: currentWelcome?.present_district || "",
             callStatus: currentWelcome?.call_status || "",
             customerVoice: currentWelcome?.customer_voice || "",
 
@@ -349,6 +372,7 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
             bookingDate: currentSA.booking_date || "",
             phoneNumber: currentSA.phone_number || "",
             pincode: currentSA.pincode || "",
+            presentDistrict: currentSA.present_district || "",
             callStatus: currentSA.call_status || "",
             saRemarks: currentSA.sa_remarks || "",
           });
@@ -1343,6 +1367,27 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
                             />
                           </div>
                           <div className="rd-k44-field">
+                            <label htmlFor="rdSAPresentDistrict">
+                              Present District
+                            </label>
+
+                            <select
+                              id="rdSAPresentDistrict"
+                              name="presentDistrict"
+                              value={saForm.presentDistrict}
+                              onChange={handleSAChange}
+                            >
+                              <option value="">Select Present District</option>
+
+                              {KERALA_DISTRICTS.map((district) => (
+                                <option key={district} value={district}>
+                                  {district}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div className="rd-k44-field">
                             <label htmlFor="rdSACallStatus">
                               SA Call Status
                             </label>
@@ -1783,6 +1828,27 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
                           </div>
 
                           <div className="rd-k44-field">
+                            <label htmlFor="rdWelcomePresentDistrict">
+                              Present District
+                            </label>
+
+                            <select
+                              id="rdWelcomePresentDistrict"
+                              name="presentDistrict"
+                              value={welcomeForm.presentDistrict}
+                              onChange={handleWelcomeChange}
+                            >
+                              <option value="">Select district</option>
+
+                              {KERALA_DISTRICTS.map((district) => (
+                                <option key={district} value={district}>
+                                  {district}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div className="rd-k44-field">
                             <label htmlFor="rdWelcomeCallStatus">
                               Call Status
                             </label>
@@ -1885,6 +1951,7 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
                               <th>RSA End Date</th>
                               <th>Phone Number</th>
                               <th>Pincode</th>
+                              <th>Present District</th>
                               <th>D+1 Remarks</th>
                               <th>SA Remarks</th>
                               <th>Customer Voice</th>
@@ -1967,6 +2034,13 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
                                   <HistoryChange
                                     oldValue={item.old_pincode}
                                     newValue={item.new_pincode}
+                                  />
+                                </td>
+
+                                <td>
+                                  <HistoryChange
+                                    oldValue={item.old_present_district}
+                                    newValue={item.new_present_district}
                                   />
                                 </td>
 

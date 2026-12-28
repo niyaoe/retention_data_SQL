@@ -126,6 +126,9 @@ function FollowupDashboard() {
     useState("");
   const [welcomeContactDateFilter, setWelcomeContactDateFilter] = useState("");
 
+  const [bookingDateFilter, setBookingDateFilter] = useState("");
+  const [saBookingDateFilter, setSABookingDateFilter] = useState("");
+
   const substatusCache = useRef({});
 
   // LOAD SUMMARY
@@ -183,6 +186,10 @@ function FollowupDashboard() {
       params.contactDate = contactDateFilter;
     }
 
+    if (bookingDateFilter) {
+      params.bookingDate = bookingDateFilter;
+    }
+
     const response = await api.get("/call-section/followups", { params });
 
     setFollowups(response.data.followups || []);
@@ -205,6 +212,7 @@ function FollowupDashboard() {
     caseSubstatusId,
     followupDateFilter,
     contactDateFilter,
+    bookingDateFilter,
   ]);
   // LOAD ACTIVE USERS FOR ADMIN
   const loadUsers = useCallback(async () => {
@@ -295,6 +303,10 @@ function FollowupDashboard() {
         params.contactDate = saContactDateFilter;
       }
 
+      if (saBookingDateFilter) {
+        params.bookingDate = saBookingDateFilter;
+      }
+
       const response = await api.get("/call-section/sa/followups", { params });
 
       setSAFollowups(response.data.followups || []);
@@ -322,6 +334,7 @@ function FollowupDashboard() {
     updatedBy,
     saFollowupDateFilter,
     saContactDateFilter,
+    saBookingDateFilter,
   ]);
 
   const loadWelcomeFollowups = useCallback(async () => {
@@ -1029,7 +1042,34 @@ function FollowupDashboard() {
                       )}
                     </div>
                   </th>
-                  <th>Booking Date</th>
+                  <th className="rd-fd-followup-date-header">
+                    <div className="rd-fd-date-header-filter">
+                      <span>Booking Date</span>
+
+                      <input
+                        type="date"
+                        value={bookingDateFilter}
+                        onChange={(e) => {
+                          setBookingDateFilter(e.target.value);
+                          setPage(1);
+                        }}
+                        aria-label="Filter Service Calls by booking date"
+                      />
+
+                      {bookingDateFilter && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBookingDateFilter("");
+                            setPage(1);
+                          }}
+                          title="Clear booking date filter"
+                        >
+                          <FiX />
+                        </button>
+                      )}
+                    </div>
+                  </th>
                   <th>Called By</th>
                   <th>Customer Voice</th>
                   <th>Call Status</th>
@@ -1693,6 +1733,35 @@ function FollowupDashboard() {
                     </div>
                   </th>
 
+                  <th className="rd-fd-followup-date-header">
+                    <div className="rd-fd-date-header-filter">
+                      <span>Booking Date</span>
+
+                      <input
+                        type="date"
+                        value={saBookingDateFilter}
+                        onChange={(e) => {
+                          setSABookingDateFilter(e.target.value);
+                          setSAPage(1);
+                        }}
+                        aria-label="Filter SA Calls by booking date"
+                      />
+
+                      {saBookingDateFilter && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSABookingDateFilter("");
+                            setSAPage(1);
+                          }}
+                          title="Clear booking date filter"
+                        >
+                          <FiX />
+                        </button>
+                      )}
+                    </div>
+                  </th>
+
                   <th>Called By</th>
                   <th>SA Status</th>
                   <th>SA Substatus</th>
@@ -1705,14 +1774,14 @@ function FollowupDashboard() {
               <tbody>
                 {saLoading ? (
                   <tr>
-                    <td colSpan={10} className="rd-fd-empty">
+                    <td colSpan={11} className="rd-fd-empty">
                       <FiRefreshCw className="rd-fd-spin" />
                       Loading SA Calls...
                     </td>
                   </tr>
                 ) : filteredSAFollowups.length === 0 ? (
                   <tr>
-                    <td colSpan={10} className="rd-fd-empty">
+                    <td colSpan={11} className="rd-fd-empty">
                       <FiFolder />
                       No {saView === "due" ? "open" : "completed"} SA Calls
                       found.
@@ -1744,6 +1813,10 @@ function FollowupDashboard() {
 
                       <td className="date-cell">
                         {formatDate(item.followup_date)}
+                      </td>
+
+                      <td className="date-cell booking-date">
+                        {formatDate(item.booking_date)}
                       </td>
 
                       <td>
