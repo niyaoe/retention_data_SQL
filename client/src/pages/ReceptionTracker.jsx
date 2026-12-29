@@ -80,6 +80,8 @@ function ReceptionTracker() {
     totalPages: 0,
   });
 
+  const [serviceAdvisers, setServiceAdvisers] = useState([]);
+
   const [search, setSearch] = useState("");
   const [branchFilter, setBranchFilter] = useState("");
   const [fromDate, setFromDate] = useState("");
@@ -113,6 +115,30 @@ function ReceptionTracker() {
         err.response?.data?.message ||
           "Unable to load Reception Tracker options.",
       );
+    }
+  }, []);
+
+  const fetchServiceAdvisers = useCallback(async () => {
+    try {
+      const response = await api.get("/service-advisers");
+      const payload = response.data;
+
+      // Supports either { data: [...] }, { advisers: [...] }, or a direct array.
+      const adviserList = Array.isArray(payload)
+        ? payload
+        : Array.isArray(payload?.data)
+          ? payload.data
+          : Array.isArray(payload?.advisers)
+            ? payload.advisers
+            : [];
+
+      setServiceAdvisers(adviserList);
+    } catch (err) {
+      console.error(
+        "Failed to fetch service advisers:",
+        err.response?.data || err.message,
+      );
+      setServiceAdvisers([]);
     }
   }, []);
 
@@ -162,9 +188,12 @@ function ReceptionTracker() {
     [search, branchFilter, fromDate, toDate],
   );
 
+  // Load page options, advisers and the first records page once on mount.
   useEffect(() => {
     fetchOptions();
+    fetchServiceAdvisers();
     fetchRecords(1, "", "", "", "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const updateField = (field, value) => {
@@ -178,7 +207,9 @@ function ReceptionTracker() {
     setEditingRecord(null);
     setFormError("");
 
-    const defaultBranch = !isAdmin && branches.length === 1 ? branches[0] : "";
+    const defaultBranch = isAdmin
+      ? ""
+      : user?.branch?.branchName || user?.branchId?.branchName || "";
 
     setForm({
       ...EMPTY_FORM,
@@ -273,6 +304,42 @@ function ReceptionTracker() {
       setSaving(false);
     }
   };
+
+  const filteredServiceAdvisers = useMemo(() => {
+    const selectedBranchId = isAdmin
+      ? branches.find(
+          (branch) =>
+            String(branch).trim().toLowerCase() ===
+            String(form.branch).trim().toLowerCase(),
+        )
+        ? serviceAdvisers.find(
+            (adviser) =>
+              String(adviser.branchName).trim().toLowerCase() ===
+              String(form.branch).trim().toLowerCase(),
+          )?.branchId
+        : null
+      : user?.branch?.id || user?.branchId?.id;
+
+    return serviceAdvisers.filter((adviser) => {
+      const sameBranch = Number(adviser.branchId) === Number(selectedBranchId);
+
+      const isActive =
+        adviser.isActive === true ||
+        adviser.isActive === 1 ||
+        adviser.isActive === "1" ||
+        String(adviser.adviserName || "").trim() ===
+          String(form.serviceAdvisor || "").trim();
+
+      return sameBranch && isActive;
+    });
+  }, [
+    serviceAdvisers,
+    form.branch,
+    form.serviceAdvisor,
+    isAdmin,
+    user,
+    branches,
+  ]);
 
   const handleDelete = async (record) => {
     const confirmed = window.confirm(
@@ -638,9 +705,14 @@ function ReceptionTracker() {
                   Branch <b>*</b>
                   <select
                     value={form.branch}
-                    onChange={(event) =>
-                      updateField("branch", event.target.value)
-                    }
+                    onChange={(event) => {
+                      const nextBranch = event.target.value;
+                      setForm((previous) => ({
+                        ...previous,
+                        branch: nextBranch,
+                        serviceAdvisor: "",
+                      }));
+                    }}
                     required
                   >
                     <option value="">Select Branch</option>
@@ -764,13 +836,20 @@ function ReceptionTracker() {
 
                 <label>
                   Service Adviser
-                  <input
+                  <select
                     value={form.serviceAdvisor}
                     onChange={(event) =>
                       updateField("serviceAdvisor", event.target.value)
                     }
-                    placeholder="Service adviser"
-                  />
+                  >
+                    <option value="">Select Service Adviser</option>
+
+                    {filteredServiceAdvisers.map((adviser) => (
+                      <option key={adviser.id} value={adviser.adviserName}>
+                        {adviser.adviserName} ({adviser.branchShort})
+                      </option>
+                    ))}
+                  </select>
                 </label>
 
                 <label>

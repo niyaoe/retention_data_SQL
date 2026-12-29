@@ -23,6 +23,7 @@ import FollowupDashboard from "./pages/FollowupDashboard";
 import TelecallerDashboard from "./pages/TelecallerDashboard";
 import TelecallerCalls from "./pages/TelecallerCalls";
 import ReceptionTracker from "./pages/ReceptionTracker";
+import ServiceAdviserManagement from "./pages/ServiceAdviserManagement";
 
 function AdminOnly({ children }) {
   const { user } = useOutletContext();
@@ -115,6 +116,15 @@ function App() {
             element={
               <AdminOnly>
                 <BranchManagement />
+              </AdminOnly>
+            }
+          />
+
+          <Route
+            path="/service-advisers"
+            element={
+              <AdminOnly>
+                <ServiceAdviserManagement />
               </AdminOnly>
             }
           />

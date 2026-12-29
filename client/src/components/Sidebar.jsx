@@ -5,7 +5,6 @@ import {
   FiTrendingUp,
   FiSettings,
   FiActivity,
-  FiShoppingBag,
   FiLayers,
   FiPhoneCall,
   FiBarChart2,
@@ -20,6 +19,7 @@ import {
   FiGitBranch,
   FiX,
   FiDatabase,
+  FiUserCheck,
 } from "react-icons/fi";
 
 import "./Sidebar.css";
@@ -27,7 +27,6 @@ import "./Sidebar.css";
 function Sidebar({ user, collapsed, mobileOpen, onClose, onToggle }) {
   const location = useLocation();
 
-  const isAdmin = user?.role === "admin";
   const isManager = user?.role === "manager";
 
   const [importsOpen, setImportsOpen] = useState(
@@ -40,6 +39,7 @@ function Sidebar({ user, collapsed, mobileOpen, onClose, onToggle }) {
       "/model-management",
       "/users",
       "/branches",
+      "/service-advisers",
     ].includes(location.pathname),
   );
 
@@ -68,12 +68,6 @@ function Sidebar({ user, collapsed, mobileOpen, onClose, onToggle }) {
       icon: <FiDatabase />,
       roles: ["admin", "user"],
     },
-    // {
-    //     title: "DMS Retail",
-    //     path: "/dms-retail",
-    //     icon: <FiShoppingBag />,
-    //     roles: ["admin", "user"],
-    //   },
     {
       title: "Chassis Master",
       path: "/chassis-master",
@@ -150,6 +144,12 @@ function Sidebar({ user, collapsed, mobileOpen, onClose, onToggle }) {
       title: "Branch Management",
       path: "/branches",
       icon: <FiGitBranch />,
+      roles: ["admin"],
+    },
+    {
+      title: "Service Adviser Management",
+      path: "/service-advisers",
+      icon: <FiUserCheck />,
       roles: ["admin"],
     },
   ];
