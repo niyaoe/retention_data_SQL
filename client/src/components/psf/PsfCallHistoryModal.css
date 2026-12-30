@@ -1,0 +1,39 @@
+.psf-history-dialog {
+  width: min(760px, 100%);
+  max-height: 92vh;
+  background: #fff;
+  border-radius: 11px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.psf-history-content {
+  padding: 16px 21px;
+  overflow: auto;
+}
+.psf-history-entry {
+  border: 1px solid #e7ebf0;
+  border-radius: 7px;
+  padding: 12px;
+  margin-bottom: 10px;
+}
+.psf-history-entry > div:first-child {
+  font-size: 12px;
+}
+.psf-history-entry small {
+  font-size: 10px;
+  color: #8490a0;
+}
+.psf-history-entry p {
+  font-size: 11px;
+  margin: 6px 0;
+  white-space: pre-wrap;
+}
+.psf-history-followup {
+  margin-top: 8px;
+  padding: 8px;
+  background: #eff6ff;
+  color: #315b91;
+  border-radius: 5px;
+  font-size: 10px;
+}

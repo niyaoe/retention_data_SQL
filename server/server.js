@@ -36,6 +36,7 @@ const callSectionRoutes = require("./routes/callSectionRoutes");
 const telecallerCallsRoutes = require("./routes/telecallerCallsRoutes");
 const receptionTrackerRoutes = require("./routes/receptionTrackerRoutes");
 const serviceAdviserRoutes = require("./routes/serviceAdviserRoutes");
+const psfRoutes = require("./routes/psfRoutes");
 
 const app = express();
 
@@ -75,6 +76,7 @@ app.use(
 );
 app.use("/api/reception-tracker", receptionTrackerRoutes);
 app.use("/api/service-advisers", serviceAdviserRoutes);
+app.use("/api/psf", psfRoutes);
 
 const PORT = process.env.PORT || 5000;
 

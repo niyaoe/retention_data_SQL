@@ -14,6 +14,7 @@ import {
   FiUploadCloud,
   FiFile,
   FiClipboard,
+  FiCalendar,
   FiPackage,
   FiUsers,
   FiGitBranch,
@@ -97,6 +98,19 @@ function Sidebar({ user, collapsed, mobileOpen, onClose, onToggle }) {
       path: "/telecaller-calls",
       icon: <FiUsers />,
       roles: ["admin", "user", "manager"],
+    },
+
+    {
+      title: "PSF Dashboard",
+      path: "/psf-dashboard",
+      icon: <FiClipboard />,
+      roles: ["admin", "manager", "user"],
+    },
+    {
+      title: "PSF Follow-ups",
+      path: "/psf-followups",
+      icon: <FiCalendar />,
+      roles: ["admin", "manager", "user"],
     },
   ];
 

@@ -24,6 +24,8 @@ import TelecallerDashboard from "./pages/TelecallerDashboard";
 import TelecallerCalls from "./pages/TelecallerCalls";
 import ReceptionTracker from "./pages/ReceptionTracker";
 import ServiceAdviserManagement from "./pages/ServiceAdviserManagement";
+import PsfDashboard from "./pages/PsfDashboard";
+import PsfFollowupDashboard from "./pages/PsfFollowupDashboard";
 
 function AdminOnly({ children }) {
   const { user } = useOutletContext();
@@ -55,6 +57,10 @@ function App() {
             path="/service-action-master"
             element={<ServiceActionMaster />}
           />
+          {/* PSF MANAGEMENT */}
+          <Route path="/psf-dashboard" element={<PsfDashboard />} />
+
+          <Route path="/psf-followups" element={<PsfFollowupDashboard />} />
 
           {/* ADMIN ONLY */}
           <Route

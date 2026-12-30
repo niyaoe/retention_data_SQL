@@ -28,6 +28,10 @@ const EMPTY_FORM = {
   serviceAdvisor: "",
   visitType: "",
   roNumber: "",
+  chassisNumber: "",
+  deliveryDate: "",
+  rsaExpiryDate: "",
+  shieldExpiryDate: "",
   remarks: "",
 };
 
@@ -81,6 +85,9 @@ function ReceptionTracker() {
   });
 
   const [serviceAdvisers, setServiceAdvisers] = useState([]);
+
+  const [chassisLookupLoading, setChassisLookupLoading] = useState(false);
+  const [chassisLookupError, setChassisLookupError] = useState("");
 
   const [search, setSearch] = useState("");
   const [branchFilter, setBranchFilter] = useState("");
@@ -203,6 +210,42 @@ function ReceptionTracker() {
     }));
   };
 
+  const fetchChassisDetails = async () => {
+    const chassisNumber = form.chassisNumber.trim().toUpperCase();
+
+    if (!chassisNumber) {
+      updateField("deliveryDate", "");
+      setChassisLookupError("");
+      return;
+    }
+
+    try {
+      setChassisLookupLoading(true);
+      setChassisLookupError("");
+
+      const response = await api.get(
+        `/reception-tracker/lookup-chassis/${encodeURIComponent(chassisNumber)}`,
+      );
+
+      setForm((previous) => ({
+        ...previous,
+        chassisNumber: response.data.chassisNumber,
+        deliveryDate: response.data.deliveryDate || "",
+      }));
+    } catch (error) {
+      setForm((previous) => ({
+        ...previous,
+        deliveryDate: "",
+      }));
+
+      setChassisLookupError(
+        error.response?.data?.message || "Unable to fetch delivery date",
+      );
+    } finally {
+      setChassisLookupLoading(false);
+    }
+  };
+
   const openCreate = () => {
     setEditingRecord(null);
     setFormError("");
@@ -237,6 +280,10 @@ function ReceptionTracker() {
       serviceAdvisor: record.service_advisor || "",
       visitType: record.visit_type || "",
       roNumber: record.ro_number || "",
+      chassisNumber: record.chassis_number || "",
+      deliveryDate: getDateValue(record.delivery_date),
+      rsaExpiryDate: getDateValue(record.rsa_expiry_date),
+      shieldExpiryDate: getDateValue(record.shield_expiry_date),
       remarks: record.remarks || "",
     });
 
@@ -553,6 +600,8 @@ function ReceptionTracker() {
                   <th>Date</th>
                   <th>Time</th>
                   <th>Vehicle Number</th>
+                  <th>Chassis Number</th>
+                  <th>Delivery Date</th>
                   <th>Customer Name</th>
                   <th>Mobile Number</th>
                   <th>Model</th>
@@ -561,6 +610,8 @@ function ReceptionTracker() {
                   <th>Service Adviser</th>
                   <th>Visit Type</th>
                   <th>RO Number</th>
+                  <th>RSA Expiry</th>
+                  <th>Shield Expiry</th>
                   <th>Remarks</th>
                   <th>Actions</th>
                 </tr>
@@ -577,6 +628,8 @@ function ReceptionTracker() {
                       <td className="rd-kit-reception-vehicle">
                         {record.vehicle_num || "—"}
                       </td>
+                      <td>{record.chassis_number || "—"}</td>
+                      <td>{formatDate(record.delivery_date)}</td>
                       <td>{record.customer_name || "—"}</td>
                       <td>{record.mobile_number || "—"}</td>
                       <td>{record.model || "—"}</td>
@@ -599,6 +652,8 @@ function ReceptionTracker() {
                         )}
                       </td>
                       <td>{record.ro_number || "—"}</td>
+                      <td>{formatDate(record.rsa_expiry_date)}</td>
+                      <td>{formatDate(record.shield_expiry_date)}</td>
                       <td
                         className="rd-kit-reception-remarks"
                         title={record.remarks || ""}
@@ -633,7 +688,7 @@ function ReceptionTracker() {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan="15" className="rd-kit-reception-empty">
+                    <td colSpan="19" className="rd-kit-reception-empty">
                       No reception records found
                     </td>
                   </tr>
@@ -764,6 +819,41 @@ function ReceptionTracker() {
                 </label>
 
                 <label>
+                  Chassis Number
+                  <input
+                    value={form.chassisNumber}
+                    onChange={(event) => {
+                      updateField(
+                        "chassisNumber",
+                        event.target.value.toUpperCase(),
+                      );
+                      updateField("deliveryDate", "");
+                      setChassisLookupError("");
+                    }}
+                    onBlur={fetchChassisDetails}
+                    placeholder="Enter chassis number"
+                  />
+                  {chassisLookupLoading && (
+                    <small>Fetching delivery date...</small>
+                  )}
+                  {chassisLookupError && (
+                    <small style={{ color: "#dc2626" }}>
+                      {chassisLookupError}
+                    </small>
+                  )}
+                </label>
+
+                <label>
+                  Delivery Date
+                  <input
+                    type="date"
+                    value={form.deliveryDate}
+                    readOnly
+                    placeholder="Auto fetched from Sales Data"
+                  />
+                </label>
+
+                <label>
                   Customer Name
                   <input
                     value={form.customerName}
@@ -877,6 +967,28 @@ function ReceptionTracker() {
                       updateField("roNumber", event.target.value)
                     }
                     placeholder="RO number"
+                  />
+                </label>
+
+                <label>
+                  RSA Expiry Date
+                  <input
+                    type="date"
+                    value={form.rsaExpiryDate}
+                    onChange={(event) =>
+                      updateField("rsaExpiryDate", event.target.value)
+                    }
+                  />
+                </label>
+
+                <label>
+                  Shield Expiry Date
+                  <input
+                    type="date"
+                    value={form.shieldExpiryDate}
+                    onChange={(event) =>
+                      updateField("shieldExpiryDate", event.target.value)
+                    }
                   />
                 </label>
 

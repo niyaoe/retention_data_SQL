@@ -200,6 +200,10 @@ const getReceptionRecords = async (req, res) => {
           sub_segment,
           remarks,
           ro_number,
+          DATE_FORMAT(rsa_expiry_date, '%Y-%m-%d') AS rsa_expiry_date,
+DATE_FORMAT(shield_expiry_date, '%Y-%m-%d') AS shield_expiry_date,
+chassis_number,
+DATE_FORMAT(delivery_date, '%Y-%m-%d') AS delivery_date,
           service_advisor,
           service_type,
           visit_type,
@@ -250,6 +254,12 @@ const normalizeRecord = (body) => ({
   service_type: String(body.serviceType || "").trim(),
   visit_type: String(body.visitType || "").trim(),
   vehicle_num: String(body.vehicleNumber || "").trim().toUpperCase(),
+
+  rsa_expiry_date: String(body.rsaExpiryDate || "").trim(),
+  shield_expiry_date: String(body.shieldExpiryDate || "").trim(),
+
+  chassis_number: String(body.chassisNumber || "").trim().toUpperCase(),
+  delivery_date: String(body.deliveryDate || "").trim(),
 });
 
 const validateRecord = (record) => {
@@ -285,6 +295,24 @@ const validateRecord = (record) => {
     return "Invalid appointment type";
   }
 
+  if (
+    record.rsa_expiry_date &&
+    !validateDate(record.rsa_expiry_date)
+  ) {
+    return "Invalid RSA expiry date";
+  }
+
+  if (
+    record.shield_expiry_date &&
+    !validateDate(record.shield_expiry_date)
+  ) {
+    return "Invalid Shield expiry date";
+  }
+
+  if (record.delivery_date && !validateDate(record.delivery_date)) {
+    return "Invalid delivery date";
+  }
+
   return null;
 };
 
@@ -301,6 +329,54 @@ const getModelSubSegment = async (connection, model) => {
   );
 
   return rows.length ? rows[0].sub_segment : null;
+};
+
+
+const getReceptionChassisDetails = async (req, res) => {
+  try {
+    const chassisNumber = String(req.params.chassisNumber || "")
+      .trim()
+      .toUpperCase();
+
+    if (!chassisNumber) {
+      return res.status(400).json({
+        success: false,
+        message: "Chassis number is required",
+      });
+    }
+
+    const [rows] = await pool.query(
+      `
+        SELECT
+          chassis_no,
+          DATE_FORMAT(delivery_date, '%Y-%m-%d') AS delivery_date
+        FROM sales_data_combined
+        WHERE UPPER(TRIM(chassis_no)) = ?
+        LIMIT 1
+      `,
+      [chassisNumber]
+    );
+
+    if (!rows.length) {
+      return res.status(404).json({
+        success: false,
+        message: "Chassis number not found in Sales Data",
+      });
+    }
+
+    return res.json({
+      success: true,
+      chassisNumber: rows[0].chassis_no,
+      deliveryDate: rows[0].delivery_date || "",
+    });
+  } catch (error) {
+    console.error("Reception chassis lookup error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch chassis details",
+    });
+  }
 };
 
 const createReceptionRecord = async (req, res) => {
@@ -359,9 +435,13 @@ const createReceptionRecord = async (req, res) => {
           service_advisor,
           service_type,
           visit_type,
-          vehicle_num
+          vehicle_num,
+          chassis_number,
+delivery_date,
+          rsa_expiry_date,
+  shield_expiry_date
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
       [
         record.branch,
@@ -377,6 +457,10 @@ const createReceptionRecord = async (req, res) => {
         record.service_type || null,
         record.visit_type || null,
         record.vehicle_num,
+        record.chassis_number || null,
+        record.delivery_date || null,
+        record.rsa_expiry_date || null,
+        record.shield_expiry_date || null,
       ]
     );
 
@@ -468,7 +552,11 @@ const updateReceptionRecord = async (req, res) => {
           service_advisor = ?,
           service_type = ?,
           visit_type = ?,
-          vehicle_num = ?
+          vehicle_num = ?,
+          chassis_number = ?,
+delivery_date = ?,
+          rsa_expiry_date = ?,
+shield_expiry_date = ?
         WHERE id = ?
       `,
       [
@@ -485,6 +573,10 @@ const updateReceptionRecord = async (req, res) => {
         record.service_type || null,
         record.visit_type || null,
         record.vehicle_num,
+        record.chassis_number || null,
+        record.delivery_date || null,
+        record.rsa_expiry_date || null,
+        record.shield_expiry_date || null,
         id,
       ]
     );
@@ -546,4 +638,5 @@ module.exports = {
   createReceptionRecord,
   updateReceptionRecord,
   deleteReceptionRecord,
+  getReceptionChassisDetails,
 };
