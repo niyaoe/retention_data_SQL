@@ -1076,3 +1076,141 @@
   color: #287c47;
   background: #f0faf3;
 }
+
+
+/* Add missing sales information form */
+.rd-k44-add-sales-wrapper {
+  width: 100%;
+}
+
+.rd-k44-add-sales-wrapper .rd-k44-empty p {
+  margin: 0 0 10px;
+}
+
+.rd-k44-add-sales-button,
+.rd-k44-add-sales-save {
+  min-height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 12px;
+  border: 1px solid var(--k44-orange);
+  border-radius: 5px;
+  color: #fff;
+  background: var(--k44-orange);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.rd-k44-add-sales-button:hover,
+.rd-k44-add-sales-save:hover:not(:disabled) {
+  border-color: var(--k44-orange-dark);
+  background: var(--k44-orange-dark);
+}
+
+.rd-k44-add-sales-form {
+  margin-top: 9px;
+  padding: 12px;
+  border: 1px solid #f0d5c2;
+  border-radius: 6px;
+  background: #fffaf6;
+}
+
+.rd-k44-add-sales-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 11px;
+}
+
+.rd-k44-add-sales-heading h4 {
+  margin: 0;
+  color: #d95f00;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.rd-k44-add-sales-heading p {
+  margin: 3px 0 0;
+  color: var(--k44-muted);
+  font-size: 9px;
+}
+
+.rd-k44-add-sales-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+  margin-bottom: 10px;
+}
+
+.rd-k44-add-sales-grid .rd-k44-field input,
+.rd-k44-add-sales-grid .rd-k44-field select,
+.rd-k44-add-sales-grid .rd-k44-field textarea {
+  width: 100%;
+}
+
+.rd-k44-add-sales-grid .rd-k44-field input[readonly] {
+  color: #68747d;
+  background: #f2f4f5;
+}
+
+.rd-k44-add-address {
+  grid-column: span 2;
+}
+
+.rd-k44-pincode-hint {
+  color: var(--k44-orange-dark);
+  font-size: 8px;
+}
+
+.rd-k44-add-sales-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 7px;
+  padding-top: 9px;
+  border-top: 1px solid #f0e5dc;
+}
+
+.rd-k44-add-sales-cancel {
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1px solid #dce2e6;
+  border-radius: 5px;
+  color: #596671;
+  background: #fff;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rd-k44-add-sales-save:disabled,
+.rd-k44-add-sales-cancel:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (max-width: 900px) {
+  .rd-k44-add-sales-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .rd-k44-add-sales-grid {
+    grid-template-columns: 1fr;
+  }
+  .rd-k44-add-address {
+    grid-column: span 1;
+  }
+  .rd-k44-add-sales-actions {
+    flex-direction: column-reverse;
+  }
+  .rd-k44-add-sales-actions button {
+    width: 100%;
+  }
+}

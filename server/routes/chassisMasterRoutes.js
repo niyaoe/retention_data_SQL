@@ -8,6 +8,8 @@ const {
   updateSalesContactDetails,
   getCreateChassisOptions,
   createChassis,
+  addSalesInfoToChassis,
+  getPincodeDetails
 } = require("../controllers/chassisMasterController");
 
 const { protect } = require("../middleware/authMiddleware");
@@ -39,6 +41,18 @@ router.get(
 // ========================================
 
 router.get("/", protect, getChassisMaster);
+
+router.post(
+  "/:chassisNumber/sales-info",
+  protect,
+  addSalesInfoToChassis
+);
+
+router.get(
+  "/pincode/:postalCode",
+  protect,
+  getPincodeDetails
+);
 
 router.get("/create-options", protect, getCreateChassisOptions);
 

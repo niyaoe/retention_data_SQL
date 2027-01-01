@@ -797,6 +797,7 @@ const getChassisMasterDetails = async (req, res) => {
                     s.cust_name,
                     s.registration_number,
                     s.postal_code,
+                    s.address,
 s.mobile_no,
 s.d1_remarks,
 
@@ -911,6 +912,7 @@ created_at
                 registrationNumber: master.registration_number,
                 postalCode: master.postal_code,
                 mobileNumber: master.mobile_no,
+                address: master.address,
 
                 d1Remarks: master.d1_remarks,
 
@@ -1239,6 +1241,243 @@ const createChassis = async (req, res) => {
 
 
 
+const addSalesInfoToChassis = async (req, res) => {
+    let connection;
+    let transactionStarted = false;
+
+    try {
+        connection = await pool.getConnection();
+
+        const chassisNumber = String(req.params.chassisNumber || "")
+            .trim()
+            .toUpperCase();
+
+        const registrationNumber = String(
+            req.body.registrationNumber || ""
+        ).trim().toUpperCase();
+
+        const deliveryDate = req.body.deliveryDate || null;
+        const customerName = String(req.body.customerName || "").trim();
+        const address = String(req.body.address || "").trim();
+        const postalCode = String(req.body.postalCode || "").trim();
+        const modelGroup = String(req.body.modelGroup || "").trim();
+        const saleBranchInput = String(req.body.saleBranch || "").trim();
+        const customSaleBranch = String(
+            req.body.customSaleBranch || ""
+        ).trim();
+
+        const saleBranch =
+            saleBranchInput === "Other"
+                ? customSaleBranch
+                : saleBranchInput;
+
+        if (
+            !chassisNumber ||
+            !registrationNumber ||
+            !deliveryDate ||
+            !customerName ||
+            !address ||
+            !postalCode ||
+            !modelGroup ||
+            !saleBranch
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Please fill all required fields",
+            });
+        }
+
+        if (!/^\d{6}$/.test(postalCode)) {
+            return res.status(400).json({
+                success: false,
+                message: "PIN code must contain exactly 6 digits",
+            });
+        }
+
+        const [modelRows] = await connection.query(
+            `SELECT model_group, sub_segment
+             FROM model_master
+             WHERE model_group = ? AND is_active = 1
+             LIMIT 1`,
+            [modelGroup]
+        );
+
+        if (!modelRows.length) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid or inactive model",
+            });
+        }
+
+        const [pinRows] = await connection.query(
+            `SELECT places, districts
+             FROM pincode_lookup_summary
+             WHERE pincode = ?
+             LIMIT 1`,
+            [postalCode]
+        );
+
+        if (!pinRows.length) {
+            return res.status(400).json({
+                success: false,
+                message: "PIN code not found. Please check the PIN code.",
+            });
+        }
+
+        await connection.beginTransaction();
+        transactionStarted = true;
+
+        const [chassisRows] = await connection.query(
+            `SELECT id, sales_data_id
+             FROM chassis_master
+             WHERE chassis_no = ?
+             LIMIT 1
+             FOR UPDATE`,
+            [chassisNumber]
+        );
+
+        if (!chassisRows.length) {
+            await connection.rollback();
+            transactionStarted = false;
+
+            return res.status(404).json({
+                success: false,
+                message: "Chassis record not found",
+            });
+        }
+
+        if (chassisRows[0].sales_data_id) {
+            await connection.rollback();
+            transactionStarted = false;
+
+            return res.status(409).json({
+                success: false,
+                message: "Sales information already exists for this chassis",
+            });
+        }
+
+        const [duplicateRows] = await connection.query(
+            `SELECT id
+             FROM sales_data_combined
+             WHERE chassis_no = ?
+             LIMIT 1`,
+            [chassisNumber]
+        );
+
+        if (duplicateRows.length) {
+            await connection.rollback();
+            transactionStarted = false;
+
+            return res.status(409).json({
+                success: false,
+                message: "Sales information already exists for this chassis",
+            });
+        }
+
+        const [salesResult] = await connection.query(
+            `INSERT INTO sales_data_combined
+                (
+                    chassis_no,
+                    registration_number,
+                    delivery_date,
+                    sale_branch,
+                    model_group,
+                    cust_name,
+                    address,
+                    postal_code,
+                    segment
+                )
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+                chassisNumber,
+                registrationNumber,
+                deliveryDate,
+                saleBranch,
+                modelGroup,
+                customerName,
+                address,
+                postalCode,
+                modelRows[0].sub_segment,
+            ]
+        );
+
+        await connection.query(
+            `UPDATE chassis_master
+             SET sales_data_id = ?
+             WHERE id = ? AND sales_data_id IS NULL`,
+            [salesResult.insertId, chassisRows[0].id]
+        );
+
+        await connection.commit();
+        transactionStarted = false;
+
+        return res.status(201).json({
+            success: true,
+            message: "Sales information added successfully",
+            salesDataId: salesResult.insertId,
+        });
+
+    } catch (error) {
+        if (connection && transactionStarted) {
+            await connection.rollback();
+        }
+
+        console.error("Add Sales Information Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to add sales information",
+        });
+
+    } finally {
+        if (connection) connection.release();
+    }
+};
+
+
+const getPincodeDetails = async (req, res) => {
+  try {
+    const postalCode = String(req.params.postalCode || "").trim();
+
+    if (!/^\d{6}$/.test(postalCode)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid PIN code",
+      });
+    }
+
+    const [rows] = await pool.query(
+      `SELECT places, districts
+       FROM pincode_lookup_summary
+       WHERE pincode = ?
+       LIMIT 1`,
+      [postalCode],
+    );
+
+    if (!rows.length) {
+      return res.status(404).json({
+        success: false,
+        message: "PIN code not found",
+      });
+    }
+
+    return res.json({
+      success: true,
+      places: rows[0].places || "",
+      districts: rows[0].districts || "",
+    });
+  } catch (error) {
+    console.error("Pincode lookup error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to lookup PIN code",
+    });
+  }
+};
+
+
+
 
 module.exports = {
     getChassisMaster,
@@ -1246,4 +1485,6 @@ module.exports = {
     updateSalesContactDetails,
     getCreateChassisOptions,
     createChassis,
+    addSalesInfoToChassis,
+    getPincodeDetails
 };

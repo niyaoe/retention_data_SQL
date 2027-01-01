@@ -1,7 +1,6 @@
-
 /* =========================================
    TELECALLER PERFORMANCE
-   Chassis Master visual theme
+   CHASSIS MASTER ORANGE THEME
 ========================================= */
 
 .rd-tc-page {
@@ -19,14 +18,11 @@
   min-height: 0;
   margin: 0;
   padding: 10px 12px 12px;
-
   display: flex;
   flex-direction: column;
   gap: 9px;
-
   overflow: hidden;
   box-sizing: border-box;
-
   color: var(--tc-ink);
   background: #f4f6f8;
   font-size: 11px;
@@ -45,17 +41,15 @@
 .rd-tc-header {
   flex: 0 0 auto;
   min-width: 0;
-
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-
   padding: 0 2px;
 }
 
 .rd-tc-heading {
-  min-width: 175px;
+  min-width: 0;
 }
 
 .rd-tc-breadcrumb {
@@ -63,7 +57,7 @@
   color: #929da6;
   font-size: 9px;
   font-weight: 750;
-  letter-spacing: .65px;
+  letter-spacing: 0.65px;
 }
 
 .rd-tc-heading h2 {
@@ -72,7 +66,7 @@
   font-size: 18px;
   line-height: 1.15;
   font-weight: 800;
-  letter-spacing: -.3px;
+  letter-spacing: -0.3px;
 }
 
 .rd-tc-heading p {
@@ -102,35 +96,37 @@
   white-space: nowrap;
 }
 
+/* =========================================
+   BUTTONS
+========================================= */
+
 .rd-tc-refresh,
 .rd-tc-apply,
 .rd-tc-reset {
+  min-height: 30px;
   height: 30px;
   flex: 0 0 auto;
-
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
-
   padding: 0 10px;
   border: 1px solid #e2e7eb;
   border-radius: 5px;
-
   color: #586570;
   background: #fff;
-
   font: inherit;
   font-size: 10px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
-
-  transition: .15s ease;
+  transition: 0.15s ease;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.rd-tc-refresh:hover,
-.rd-tc-reset:hover {
+.rd-tc-refresh:hover:not(:disabled),
+.rd-tc-reset:hover:not(:disabled) {
   color: var(--tc-orange-dark);
   border-color: #edbd9b;
   background: #fff8f2;
@@ -139,7 +135,7 @@
 .rd-tc-refresh:disabled,
 .rd-tc-apply:disabled,
 .rd-tc-reset:disabled {
-  opacity: .5;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
@@ -154,12 +150,22 @@
   background: var(--tc-orange-dark);
 }
 
+.rd-tc-refresh:focus-visible,
+.rd-tc-apply:focus-visible,
+.rd-tc-reset:focus-visible,
+.rd-tc-branch-trigger:focus-visible {
+  outline: 2px solid var(--tc-orange);
+  outline-offset: 2px;
+}
+
 .rd-tc-spin {
-  animation: tc-rotate .85s linear infinite;
+  animation: tc-rotate 0.85s linear infinite;
 }
 
 @keyframes tc-rotate {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* =========================================
@@ -169,32 +175,33 @@
 .rd-tc-alert {
   flex: 0 0 auto;
   min-height: 32px;
-
   display: flex;
   align-items: center;
   gap: 8px;
-
   padding: 6px 10px;
   border: 1px solid #f0cbc8;
   border-radius: 5px;
-
   color: #a52e2a;
   background: #fff1f0;
   font-size: 10px;
+  line-height: 1.4;
+}
+
+.rd-tc-alert > span {
+  min-width: 0;
+  flex: 1;
 }
 
 .rd-tc-alert button {
-  width: 22px;
-  height: 22px;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
   margin-left: auto;
-
   display: grid;
   place-items: center;
-
   padding: 0;
   border: 0;
   border-radius: 4px;
-
   color: inherit;
   background: transparent;
   cursor: pointer;
@@ -207,7 +214,6 @@
 .rd-tc-summary {
   flex: 0 0 auto;
   min-width: 0;
-
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 7px;
@@ -216,30 +222,24 @@
 .rd-tc-stat {
   min-width: 0;
   min-height: 57px;
-
   display: flex;
   align-items: center;
   gap: 9px;
-
   padding: 8px 11px;
   border: 1px solid var(--tc-line);
   border-radius: 7px;
-
   background: #fff;
-  box-shadow: 0 1px 3px rgba(25, 40, 55, .035);
+  box-shadow: 0 1px 3px rgba(25, 40, 55, 0.035);
 }
 
 .rd-tc-stat-icon {
   width: 33px;
   height: 33px;
   flex: 0 0 33px;
-
   display: grid;
   place-items: center;
-
   border: 1px solid #f1d2bc;
   border-radius: 6px;
-
   color: var(--tc-orange);
   background: var(--tc-orange-soft);
   font-size: 15px;
@@ -269,6 +269,16 @@
   font-variant-numeric: tabular-nums;
 }
 
+.rd-tc-stat-total .rd-tc-stat-icon {
+  color: #a94d05;
+  border-color: #f1d2bc;
+  background: #fff3e8;
+}
+
+.rd-tc-stat-service .rd-tc-stat-icon {
+  color: #b75b0b;
+}
+
 .rd-tc-stat-welcome .rd-tc-stat-icon {
   color: #197345;
   border-color: #c7e7d4;
@@ -285,30 +295,22 @@
   color: #b75b0b;
 }
 
-.rd-tc-stat-activities .rd-tc-stat-icon {
-  color: #596b7c;
-  border-color: #dce4eb;
-  background: #f2f6f9;
-}
-
 /* =========================================
    MAIN WORKSPACE
 ========================================= */
 
 .rd-tc-workspace {
+  position: relative;
   min-width: 0;
   min-height: 0;
   flex: 1 1 0;
-
   display: flex;
   flex-direction: column;
-
   overflow: hidden;
-
   border: 1px solid var(--tc-line);
   border-radius: 8px;
   background: #fff;
-  box-shadow: 0 1px 3px rgba(25, 40, 55, .04);
+  box-shadow: 0 1px 3px rgba(25, 40, 55, 0.04);
 }
 
 /* =========================================
@@ -320,12 +322,10 @@
   z-index: 10;
   flex: 0 0 auto;
   min-width: 0;
-
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-
   padding: 8px 10px;
   border-bottom: 1px solid #e8edf1;
   background: #fff;
@@ -340,6 +340,7 @@
 }
 
 .rd-tc-toolbar-title > svg {
+  flex: 0 0 auto;
   color: var(--tc-orange);
   font-size: 15px;
 }
@@ -363,7 +364,6 @@
 
 .rd-tc-toolbar-right {
   min-width: 0;
-
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -406,16 +406,13 @@
 .rd-tc-select-wrap select {
   width: 100%;
   min-width: 0;
-  height: 27px;
-
-  padding: 2px 6px;
+  height: 30px;
+  padding: 2px 7px;
   border: 1px solid #dce2e7;
   border-radius: 4px;
   outline: 0;
-
   color: #34414b;
   background: #fff;
-
   font: inherit;
   font-size: 10px;
 }
@@ -423,7 +420,7 @@
 .rd-tc-date-field input:focus,
 .rd-tc-select-wrap select:focus {
   border-color: #e9a16a;
-  box-shadow: 0 0 0 2px rgba(239, 108, 0, .09);
+  box-shadow: 0 0 0 2px rgba(239, 108, 0, 0.09);
 }
 
 .rd-tc-select-wrap {
@@ -437,25 +434,22 @@
 
 .rd-tc-branch-filter {
   position: relative;
+  z-index: 12;
   flex: 0 0 auto;
 }
 
 .rd-tc-branch-trigger {
   height: 30px;
   min-width: 130px;
-
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 7px;
-
   padding: 0 9px;
   border: 1px solid #dce2e7;
   border-radius: 5px;
-
   color: #56636e;
   background: #fff;
-
   font: inherit;
   font-size: 10px;
   font-weight: 700;
@@ -478,7 +472,18 @@
 }
 
 .rd-tc-branch-trigger svg {
-  transition: transform .15s ease;
+  transition: transform 0.15s ease;
+}
+
+.rd-tc-dropdown-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 
 .rd-tc-dropdown {
@@ -486,31 +491,24 @@
   top: calc(100% + 5px);
   right: 0;
   z-index: 100;
-
   width: 240px;
   max-height: 310px;
-
   display: flex;
   flex-direction: column;
-
   overflow: hidden;
   border: 1px solid #e0e5e9;
   border-radius: 7px;
-
   background: #fff;
-  box-shadow: 0 8px 24px rgba(30, 45, 60, .13);
+  box-shadow: 0 8px 24px rgba(30, 45, 60, 0.13);
 }
 
 .rd-tc-option {
   min-height: 35px;
-
   display: flex;
   align-items: center;
   gap: 8px;
-
   padding: 6px 10px;
   border-bottom: 1px solid #f0f2f4;
-
   color: #46545e;
   font-size: 10px;
   cursor: pointer;
@@ -521,9 +519,9 @@
 }
 
 .rd-tc-option input {
-  width: 13px;
-  height: 13px;
-  flex: 0 0 13px;
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
   margin: 0;
   accent-color: var(--tc-orange);
   cursor: pointer;
@@ -577,7 +575,6 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 5px;
-
   padding: 6px 10px;
   border-bottom: 1px solid #edf0f2;
   background: #fbfcfd;
@@ -588,7 +585,7 @@
   color: #929da6;
   font-size: 8px;
   font-weight: 800;
-  letter-spacing: .5px;
+  letter-spacing: 0.5px;
 }
 
 .rd-tc-selected-chip {
@@ -610,21 +607,19 @@
   min-width: 0;
   min-height: 0;
   flex: 1 1 0;
-
   overflow: auto;
-
   scrollbar-width: thin;
   scrollbar-color: #c6cdd3 #f4f6f8;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .rd-tc-table {
   width: 100%;
   min-width: 760px;
-
   border-collapse: separate;
   border-spacing: 0;
   table-layout: auto;
-
   color: #394650;
   background: #fff;
   font-size: 10px;
@@ -634,15 +629,11 @@
   position: sticky;
   top: 0;
   z-index: 3;
-
   height: 39px;
   padding: 5px 9px;
-
   border-bottom: 1px solid #e3e7eb;
-
   color: #45525d;
   background: #f5f7f9;
-
   font-size: 9px;
   font-weight: 800;
   line-height: 1.2;
@@ -696,19 +687,15 @@
 }
 
 .rd-tc-branch {
+  min-height: 19px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-
-  min-height: 19px;
   padding: 3px 7px;
-
   border: 1px solid #dce4eb;
   border-radius: 4px;
-
   color: #52616d;
   background: #f2f6f9;
-
   font-size: 9px;
   font-weight: 750;
 }
@@ -720,6 +707,12 @@
   font-weight: 750;
   font-variant-numeric: tabular-nums;
   text-align: center;
+}
+
+.rd-tc-number.total {
+  color: #a94d05;
+  font-weight: 850;
+  background: #fff8f2;
 }
 
 .rd-tc-number.service {
@@ -738,10 +731,6 @@
   color: #c65a08;
 }
 
-.rd-tc-number.activities {
-  color: #35434d;
-}
-
 /* =========================================
    GRAND TOTAL
 ========================================= */
@@ -755,13 +744,10 @@
 .rd-tc-grand-total td {
   height: 38px;
   padding: 7px 9px;
-
   border-top: 1px solid #f1d2bc;
   border-bottom: 0;
-
   color: #a94d05;
   background: #fff3e8;
-
   font-size: 10px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
@@ -770,7 +756,7 @@
 
 .rd-tc-grand-total td:first-child {
   text-align: left;
-  letter-spacing: .4px;
+  letter-spacing: 0.4px;
 }
 
 /* =========================================
@@ -779,7 +765,6 @@
 
 .rd-tc-empty {
   height: 140px !important;
-
   color: #89949d;
   text-align: center;
   font-size: 11px;
@@ -799,22 +784,19 @@
 .rd-tc-footer {
   min-height: 32px;
   flex: 0 0 auto;
-
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-
   padding: 0 10px;
   border-top: 1px solid #edf0f2;
-
   color: #7b8791;
   background: #fff;
   font-size: 9px;
 }
 
 /* =========================================
-   RESPONSIVE
+   LARGE DESKTOP
 ========================================= */
 
 @media (min-width: 1200px) {
@@ -827,14 +809,14 @@
   }
 }
 
+/* =========================================
+   TABLET
+========================================= */
+
 @media (max-width: 1100px) {
   .rd-tc-page {
     padding: 8px;
     gap: 7px;
-  }
-
-  .rd-tc-header {
-    align-items: flex-start;
   }
 
   .rd-tc-summary {
@@ -852,15 +834,28 @@
   }
 }
 
+/* =========================================
+   MOBILE
+========================================= */
+
 @media (max-width: 650px) {
   .rd-tc-page {
-    height: calc(100vh - 56px);
+    height: auto;
+    min-height: calc(100vh - 56px);
+    min-height: calc(100dvh - 56px);
     padding: 7px;
+    gap: 8px;
+    overflow: visible;
   }
 
   .rd-tc-header {
     align-items: flex-start;
     flex-direction: column;
+    gap: 8px;
+  }
+
+  .rd-tc-heading {
+    width: 100%;
   }
 
   .rd-tc-heading h2 {
@@ -869,25 +864,77 @@
 
   .rd-tc-header-actions {
     width: 100%;
-    justify-content: flex-start;
+    justify-content: space-between;
+  }
+
+  .rd-tc-refresh {
+    min-height: 35px;
+    height: 35px;
   }
 
   .rd-tc-summary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .rd-tc-stat {
+    min-height: 57px;
+    padding: 7px;
+    gap: 7px;
+  }
+
+  .rd-tc-stat-icon {
+    width: 30px;
+    height: 30px;
+    flex-basis: 30px;
+    font-size: 14px;
+  }
+
+  .rd-tc-stat-info span {
+    font-size: 8px;
+  }
+
+  .rd-tc-stat-info strong {
+    font-size: 16px;
+  }
+
+  .rd-tc-workspace {
+    min-height: 0;
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+
+  .rd-tc-toolbar {
+    padding: 9px;
+    gap: 9px;
+  }
+
+  .rd-tc-toolbar-title {
+    min-width: 0;
+    width: 100%;
   }
 
   .rd-tc-toolbar-right {
+    display: flex;
     align-items: stretch;
     flex-direction: column;
+    width: 100%;
+    gap: 8px;
   }
 
   .rd-tc-date-filter {
     width: 100%;
+    gap: 7px;
   }
 
   .rd-tc-date-field {
     flex: 1;
     min-width: 0;
+  }
+
+  .rd-tc-date-field input {
+    height: 37px;
+    font-size: 11px;
   }
 
   .rd-tc-select-wrap,
@@ -896,22 +943,55 @@
     max-width: none;
   }
 
+  .rd-tc-select-wrap select {
+    height: 37px;
+    font-size: 11px;
+  }
+
   .rd-tc-branch-filter {
     width: 100%;
   }
 
   .rd-tc-branch-trigger {
     width: 100%;
+    height: 37px;
   }
 
   .rd-tc-dropdown {
     width: 100%;
+    max-height: 280px;
     right: 0;
   }
 
   .rd-tc-apply,
   .rd-tc-reset {
     width: 100%;
+    min-height: 38px;
+  }
+
+  .rd-tc-selected {
+    padding: 8px;
+  }
+
+  .rd-tc-table-container {
+    width: 100%;
+    min-height: 220px;
+    max-height: 65vh;
+    overflow: auto;
+  }
+
+  .rd-tc-table {
+    min-width: 760px;
+  }
+
+  .rd-tc-table th {
+    height: 38px;
+    padding: 7px;
+  }
+
+  .rd-tc-table td {
+    height: 42px;
+    padding: 7px;
   }
 
   .rd-tc-footer {
@@ -919,6 +999,60 @@
     flex-direction: column;
     justify-content: center;
     gap: 3px;
-    padding: 6px 10px;
+    padding: 7px 10px;
+  }
+}
+
+/* =========================================
+   SMALL MOBILE
+========================================= */
+
+@media (max-width: 380px) {
+  .rd-tc-page {
+    padding: 6px;
+  }
+
+  .rd-tc-heading h2 {
+    font-size: 15px;
+  }
+
+  .rd-tc-summary {
+    gap: 5px;
+  }
+
+  .rd-tc-stat {
+    padding: 6px;
+    gap: 5px;
+  }
+
+  .rd-tc-stat-icon {
+    width: 27px;
+    height: 27px;
+    flex-basis: 27px;
+    font-size: 12px;
+  }
+
+  .rd-tc-stat-info span {
+    font-size: 7px;
+  }
+
+  .rd-tc-stat-info strong {
+    font-size: 15px;
+  }
+
+  .rd-tc-date-filter {
+    flex-direction: column;
+  }
+
+  .rd-tc-date-field {
+    width: 100%;
+  }
+
+  .rd-tc-toolbar-title {
+    flex-wrap: wrap;
+  }
+
+  .rd-tc-toolbar-title strong {
+    font-size: 10px;
   }
 }

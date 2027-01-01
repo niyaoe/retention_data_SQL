@@ -26,8 +26,10 @@ const EMPTY_FORM = {
   model: "",
   serviceType: "",
   serviceAdvisor: "",
+  cxm: "",
   visitType: "",
   roNumber: "",
+  roOpenDate: "",
   chassisNumber: "",
   deliveryDate: "",
   rsaExpiryDate: "",
@@ -85,6 +87,7 @@ function ReceptionTracker() {
   });
 
   const [serviceAdvisers, setServiceAdvisers] = useState([]);
+  const [cxms, setCxms] = useState([]);
 
   const [chassisLookupLoading, setChassisLookupLoading] = useState(false);
   const [chassisLookupError, setChassisLookupError] = useState("");
@@ -149,6 +152,26 @@ function ReceptionTracker() {
     }
   }, []);
 
+  const fetchCxms = useCallback(async () => {
+    try {
+      const response = await api.get("/cxm");
+      const payload = response.data;
+
+      const cxmList = Array.isArray(payload)
+        ? payload
+        : Array.isArray(payload?.data)
+          ? payload.data
+          : Array.isArray(payload?.cxms)
+            ? payload.cxms
+            : [];
+
+      setCxms(cxmList);
+    } catch (err) {
+      console.error("Failed to fetch CXMs:", err.response?.data || err.message);
+      setCxms([]);
+    }
+  }, []);
+
   const fetchRecords = useCallback(
     async (
       page = 1,
@@ -199,6 +222,7 @@ function ReceptionTracker() {
   useEffect(() => {
     fetchOptions();
     fetchServiceAdvisers();
+    fetchCxms();
     fetchRecords(1, "", "", "", "");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -278,8 +302,10 @@ function ReceptionTracker() {
       model: record.model || "",
       serviceType: record.service_type || "",
       serviceAdvisor: record.service_advisor || "",
+      cxm: record.cxm || "",
       visitType: record.visit_type || "",
       roNumber: record.ro_number || "",
+      roOpenDate: getDateValue(record.ro_open_date),
       chassisNumber: record.chassis_number || "",
       deliveryDate: getDateValue(record.delivery_date),
       rsaExpiryDate: getDateValue(record.rsa_expiry_date),
@@ -324,6 +350,7 @@ function ReceptionTracker() {
       customerName: form.customerName.trim(),
       mobileNumber: form.mobileNumber.trim(),
       serviceAdvisor: form.serviceAdvisor.trim(),
+      cxm: form.cxm.trim(),
       roNumber: form.roNumber.trim(),
       remarks: form.remarks.trim(),
     };
@@ -387,6 +414,28 @@ function ReceptionTracker() {
     user,
     branches,
   ]);
+
+  const filteredCxms = useMemo(() => {
+    const selectedBranchId = isAdmin
+      ? cxms.find(
+          (item) =>
+            String(item.branchName).trim().toLowerCase() ===
+            String(form.branch).trim().toLowerCase(),
+        )?.branchId
+      : user?.branch?.id || user?.branchId?.id;
+
+    return cxms.filter((item) => {
+      const sameBranch = Number(item.branchId) === Number(selectedBranchId);
+
+      const isActive =
+        item.isActive === true ||
+        item.isActive === 1 ||
+        item.isActive === "1" ||
+        String(item.cxmName || "").trim() === String(form.cxm || "").trim();
+
+      return sameBranch && isActive;
+    });
+  }, [cxms, form.branch, form.cxm, isAdmin, user]);
 
   const handleDelete = async (record) => {
     const confirmed = window.confirm(
@@ -597,7 +646,7 @@ function ReceptionTracker() {
                 <tr>
                   <th>Sl No</th>
                   <th>Branch</th>
-                  <th>Date</th>
+                  <th>Vehicle In Date</th>
                   <th>Time</th>
                   <th>Vehicle Number</th>
                   <th>Chassis Number</th>
@@ -608,8 +657,10 @@ function ReceptionTracker() {
                   <th>Subsegment</th>
                   <th>Service Type</th>
                   <th>Service Adviser</th>
+                  <th>CXM</th>
                   <th>Visit Type</th>
                   <th>RO Number</th>
+                  <th>RO Open Date</th>
                   <th>RSA Expiry</th>
                   <th>Shield Expiry</th>
                   <th>Remarks</th>
@@ -640,6 +691,7 @@ function ReceptionTracker() {
                       </td>
                       <td>{record.service_type || "—"}</td>
                       <td>{record.service_advisor || "—"}</td>
+                      <td>{record.cxm || "—"}</td>
                       <td>
                         {record.visit_type ? (
                           <span
@@ -652,6 +704,7 @@ function ReceptionTracker() {
                         )}
                       </td>
                       <td>{record.ro_number || "—"}</td>
+                      <td>{formatDate(record.ro_open_date)}</td>
                       <td>{formatDate(record.rsa_expiry_date)}</td>
                       <td>{formatDate(record.shield_expiry_date)}</td>
                       <td
@@ -688,7 +741,7 @@ function ReceptionTracker() {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan="19" className="rd-kit-reception-empty">
+                    <td colSpan="21" className="rd-kit-reception-empty">
                       No reception records found
                     </td>
                   </tr>
@@ -766,6 +819,7 @@ function ReceptionTracker() {
                         ...previous,
                         branch: nextBranch,
                         serviceAdvisor: "",
+                        cxm: "",
                       }));
                     }}
                     required
@@ -780,7 +834,7 @@ function ReceptionTracker() {
                 </label>
 
                 <label>
-                  Date <b>*</b>
+                 Vehicle In Date <b>*</b>
                   <input
                     type="date"
                     value={form.date}
@@ -943,6 +997,22 @@ function ReceptionTracker() {
                 </label>
 
                 <label>
+                  CXM
+                  <select
+                    value={form.cxm}
+                    onChange={(event) => updateField("cxm", event.target.value)}
+                  >
+                    <option value="">Select CXM</option>
+
+                    {filteredCxms.map((item) => (
+                      <option key={item.id} value={item.cxmName}>
+                        {item.cxmName} ({item.branchShort || item.branchName})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label>
                   Appointment / Walking / Breakdown
                   <select
                     value={form.visitType}
@@ -967,6 +1037,17 @@ function ReceptionTracker() {
                       updateField("roNumber", event.target.value)
                     }
                     placeholder="RO number"
+                  />
+                </label>
+
+                <label>
+                  RO Open Date
+                  <input
+                    type="date"
+                    value={form.roOpenDate}
+                    onChange={(event) =>
+                      updateField("roOpenDate", event.target.value)
+                    }
                   />
                 </label>
 

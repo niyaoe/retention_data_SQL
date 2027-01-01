@@ -244,6 +244,7 @@ const getTelecallerCallsSummary = async (req, res) => {
 
 
 
+
         const sql = `
     SELECT
         u.id AS user_id,
@@ -253,7 +254,7 @@ const getTelecallerCallsSummary = async (req, res) => {
         b.branch_name,
         b.branch_short,
 
-        /* First-ever qualifying call */
+        /* First-ever qualifying connected call */
         COALESCE(
             SUM(
                 CASE
@@ -265,6 +266,7 @@ const getTelecallerCallsSummary = async (req, res) => {
                          FROM chassis_call_history old_h
                          WHERE old_h.case_id = h.case_id
                            AND CAST(old_h.updated_by AS UNSIGNED) = u.id
+                           AND old_h.call_type IN ('SERVICE', 'WELCOME', 'SA')
 
                            AND (
                                old_h.updated_at < h.updated_at
@@ -292,7 +294,7 @@ const getTelecallerCallsSummary = async (req, res) => {
             0
         ) AS selected_fresh_calls,
 
-        /* Total qualifying activities */
+        /* Total connected calls */
         COALESCE(
             SUM(
                 CASE
@@ -305,18 +307,58 @@ const getTelecallerCallsSummary = async (req, res) => {
             0
         ) AS selected_total_calls,
 
-        COALESCE(MAX(tc.service_calls), 0) AS service_calls,
-        COALESCE(MAX(tc.welcome_calls), 0) AS welcome_calls,
-        COALESCE(MAX(tc.sa_calls), 0) AS sa_calls
+        /* Connected Service Calls */
+        COALESCE(
+            SUM(
+                CASE
+                    WHEN h.updated_at >= ?
+                     AND h.updated_at < DATE_ADD(?, INTERVAL 1 DAY)
+                     AND h.call_type = 'SERVICE'
+                    THEN 1
+                    ELSE 0
+                END
+            ),
+            0
+        ) AS service_calls,
+
+        /* Connected Welcome Calls */
+        COALESCE(
+            SUM(
+                CASE
+                    WHEN h.updated_at >= ?
+                     AND h.updated_at < DATE_ADD(?, INTERVAL 1 DAY)
+                     AND h.call_type = 'WELCOME'
+                    THEN 1
+                    ELSE 0
+                END
+            ),
+            0
+        ) AS welcome_calls,
+
+        /* Connected SA Calls */
+        COALESCE(
+            SUM(
+                CASE
+                    WHEN h.updated_at >= ?
+                     AND h.updated_at < DATE_ADD(?, INTERVAL 1 DAY)
+                     AND h.call_type = 'SA'
+                    THEN 1
+                    ELSE 0
+                END
+            ),
+            0
+        ) AS sa_calls
 
     FROM users u
 
     LEFT JOIN branch_master b
         ON b.id = u.branch_id
 
-    /* Existing qualifying call activities */
+    /* Only qualifying connected calls from the three categories */
     LEFT JOIN chassis_call_history h
         ON u.id = CAST(h.updated_by AS UNSIGNED)
+
+        AND h.call_type IN ('SERVICE', 'WELCOME', 'SA')
 
         AND h.new_contact_date IS NOT NULL
 
@@ -328,31 +370,6 @@ const getTelecallerCallsSummary = async (req, res) => {
         )
 
         AND COALESCE(h.new_status, '') <> 'Call Not Connected'
-
-    /* Independently aggregated call types */
-    LEFT JOIN (
-        SELECT
-            CAST(updated_by AS UNSIGNED) AS user_id,
-
-            SUM(CASE
-                WHEN call_type = 'SERVICE' THEN 1 ELSE 0
-            END) AS service_calls,
-
-            SUM(CASE
-                WHEN call_type = 'WELCOME' THEN 1 ELSE 0
-            END) AS welcome_calls,
-
-            SUM(CASE
-                WHEN call_type = 'SA' THEN 1 ELSE 0
-            END) AS sa_calls
-
-        FROM chassis_call_history
-
-        WHERE updated_at >= ?
-          AND updated_at < DATE_ADD(?, INTERVAL 1 DAY)
-
-        GROUP BY CAST(updated_by AS UNSIGNED)
-    ) tc ON tc.user_id = u.id
 
     WHERE ${conditions.join(" AND ")}
 
@@ -370,8 +387,16 @@ const getTelecallerCallsSummary = async (req, res) => {
 `;
 
 
+
         // Date placeholders occur in SELECT before WHERE placeholders.
+
         const sqlParams = [
+            fromDate,
+            toDate,
+
+            fromDate,
+            toDate,
+
             fromDate,
             toDate,
 
@@ -383,6 +408,7 @@ const getTelecallerCallsSummary = async (req, res) => {
 
             ...queryParams,
         ];
+
 
         const [rows] = await pool.query(sql, sqlParams);
 

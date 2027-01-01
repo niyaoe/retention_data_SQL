@@ -1,5 +1,4 @@
-
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import {
   FiRefreshCw,
@@ -22,11 +21,20 @@ const getTodayDate = () => {
   const localDate = new Date(
     date.getTime() - date.getTimezoneOffset() * 60000
   );
+
   return localDate.toISOString().slice(0, 10);
 };
 
 const formatNumber = (value) =>
   Number(value || 0).toLocaleString("en-IN");
+
+const INITIAL_TOTALS = {
+  selectedFreshCalls: 0,
+  selectedTotalCalls: 0,
+  serviceCalls: 0,
+  welcomeCalls: 0,
+  saCalls: 0,
+};
 
 function TelecallerCalls() {
   const { user } = useOutletContext();
@@ -38,14 +46,7 @@ function TelecallerCalls() {
   const [managerUsers, setManagerUsers] = useState([]);
 
   const [data, setData] = useState([]);
-
-  const [totals, setTotals] = useState({
-    selectedFreshCalls: 0,
-    selectedTotalCalls: 0,
-    serviceCalls: 0,
-    welcomeCalls: 0,
-    saCalls: 0,
-  });
+  const [totals, setTotals] = useState(INITIAL_TOTALS);
 
   const [fromDate, setFromDate] = useState(getTodayDate);
   const [toDate, setToDate] = useState(getTodayDate);
@@ -57,81 +58,88 @@ function TelecallerCalls() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const fetchData = async (
-    selectedBranches = branchIds,
-    selectedFromDate = fromDate,
-    selectedToDate = toDate,
-    selectedUser = selectedUserId
-  ) => {
-    try {
+  const fetchData = useCallback(
+    async (
+      selectedBranches = branchIds,
+      selectedFromDate = fromDate,
+      selectedToDate = toDate,
+      selectedUser = selectedUserId
+    ) => {
       if (!selectedFromDate || !selectedToDate) {
-        setError("Please select both dates");
+        setError("Please select both dates.");
         return;
       }
 
       if (selectedFromDate > selectedToDate) {
-        setError("From date cannot be after To date");
+        setError("From date cannot be after To date.");
         return;
       }
 
       setLoading(true);
       setError("");
 
-      const params = new URLSearchParams();
+      try {
+        const params = new URLSearchParams();
 
-      params.set("fromDate", selectedFromDate);
-      params.set("toDate", selectedToDate);
+        params.set("fromDate", selectedFromDate);
+        params.set("toDate", selectedToDate);
 
-      if (isManager && selectedUser) {
-        params.set("userId", selectedUser);
+        if (isManager && selectedUser) {
+          params.set("userId", selectedUser);
+        }
+
+        if (isAdmin && selectedBranches.length) {
+          params.set("branchIds", selectedBranches.join(","));
+        }
+
+        const response = await api.get(
+          `/telecaller-calls?${params.toString()}`
+        );
+
+        setData(response.data.telecallers || []);
+
+        setTotals({
+          selectedFreshCalls:
+            Number(response.data.totals?.selectedFreshCalls) || 0,
+          selectedTotalCalls:
+            Number(response.data.totals?.selectedTotalCalls) || 0,
+          serviceCalls:
+            Number(response.data.totals?.serviceCalls) || 0,
+          welcomeCalls:
+            Number(response.data.totals?.welcomeCalls) || 0,
+          saCalls:
+            Number(response.data.totals?.saCalls) || 0,
+        });
+
+        setBranches(response.data.branches || []);
+        setManagerUsers(response.data.users || []);
+      } catch (err) {
+        console.error("Telecaller performance error:", err);
+
+        setError(
+          err.response?.data?.message ||
+            "Unable to load telecaller performance."
+        );
+      } finally {
+        setLoading(false);
       }
-
-      if (selectedBranches.length) {
-        params.set("branchIds", selectedBranches.join(","));
-      }
-
-      const response = await api.get(
-        `/telecaller-calls?${params.toString()}`
-      );
-
-      setData(response.data.telecallers || []);
-
-      setTotals({
-        selectedFreshCalls:
-          Number(response.data.totals?.selectedFreshCalls) || 0,
-        selectedTotalCalls:
-          Number(response.data.totals?.selectedTotalCalls) || 0,
-        serviceCalls:
-          Number(response.data.totals?.serviceCalls) || 0,
-        welcomeCalls:
-          Number(response.data.totals?.welcomeCalls) || 0,
-        saCalls:
-          Number(response.data.totals?.saCalls) || 0,
-      });
-
-      setBranches(response.data.branches || []);
-      setManagerUsers(response.data.users || []);
-    } catch (err) {
-      console.error(err);
-
-      setError(
-        err.response?.data?.message ||
-          "Unable to load telecaller performance"
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
+    },
+    [branchIds, fromDate, toDate, selectedUserId, isAdmin, isManager]
+  );
 
   useEffect(() => {
-    fetchData([], fromDate, toDate);
+    fetchData([], getTodayDate(), getTodayDate(), "");
+    // Initial dashboard load only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const toggleBranch = (id) => {
+    const branchId = String(id);
+
     setBranchIds((previous) =>
-      previous.includes(String(id))
-        ? previous.filter((item) => item !== String(id))
-        : [...previous, String(id)]
+      previous.includes(branchId)
+        ? previous.filter((item) => item !== branchId)
+        : [...previous, branchId]
     );
   };
 
@@ -173,6 +181,12 @@ function TelecallerCalls() {
 
   const summaryCards = [
     {
+      title: "Total Calls",
+      value: totals.selectedTotalCalls,
+      icon: <FiPhoneCall />,
+      type: "total",
+    },
+    {
       title: "Service Calls",
       value: totals.serviceCalls,
       icon: <FiPhoneCall />,
@@ -196,17 +210,10 @@ function TelecallerCalls() {
       icon: <FiUserPlus />,
       type: "fresh",
     },
-    {
-      title: "Call Activities",
-      value: totals.selectedTotalCalls,
-      icon: <FiUsers />,
-      type: "activities",
-    },
   ];
 
   return (
     <div className="rd-tc-page">
-
       {/* HEADER */}
       <header className="rd-tc-header">
         <div className="rd-tc-heading">
@@ -229,7 +236,9 @@ function TelecallerCalls() {
             onClick={refreshDashboard}
             disabled={loading}
           >
-            <FiRefreshCw className={loading ? "rd-tc-spin" : ""} />
+            <FiRefreshCw
+              className={loading ? "rd-tc-spin" : ""}
+            />
             Refresh
           </button>
         </div>
@@ -272,17 +281,15 @@ function TelecallerCalls() {
 
       {/* MAIN WORKSPACE */}
       <section className="rd-tc-workspace">
-
         {/* TOOLBAR */}
         <div className="rd-tc-toolbar">
           <div className="rd-tc-toolbar-title">
             <FiUsers />
             <strong>Call Summary</strong>
-            <span>{data.length} Telecallers</span>
+            <span>{formatNumber(data.length)} Telecallers</span>
           </div>
 
           <div className="rd-tc-toolbar-right">
-
             {/* DATE FILTERS */}
             <div className="rd-tc-date-filter">
               <div className="rd-tc-date-field">
@@ -319,7 +326,9 @@ function TelecallerCalls() {
               <div className="rd-tc-select-wrap">
                 <select
                   value={selectedUserId}
-                  onChange={(e) => setSelectedUserId(e.target.value)}
+                  onChange={(e) =>
+                    setSelectedUserId(e.target.value)
+                  }
                   aria-label="Filter by telecaller"
                 >
                   <option value="">All My Telecallers</option>
@@ -349,6 +358,7 @@ function TelecallerCalls() {
                   onClick={() =>
                     setDropdownOpen((previous) => !previous)
                   }
+                  aria-expanded={dropdownOpen}
                 >
                   <FiFilter />
 
@@ -364,56 +374,67 @@ function TelecallerCalls() {
                 </button>
 
                 {dropdownOpen && (
-                  <div className="rd-tc-dropdown">
+                  <>
+                    <button
+                      type="button"
+                      className="rd-tc-dropdown-backdrop"
+                      aria-label="Close branch filter"
+                      onClick={() => setDropdownOpen(false)}
+                    />
 
-                    <label className="rd-tc-option select-all">
-                      <input
-                        type="checkbox"
-                        checked={allBranchesSelected}
-                        onChange={selectAll}
-                      />
+                    <div className="rd-tc-dropdown">
+                      <label className="rd-tc-option select-all">
+                        <input
+                          type="checkbox"
+                          checked={allBranchesSelected}
+                          onChange={selectAll}
+                        />
 
-                      <span>Select All Branches</span>
-                    </label>
+                        <span>Select All Branches</span>
+                      </label>
 
-                    <div className="rd-tc-options-list">
-                      {branches.map((branch) => (
-                        <label
-                          key={branch.id}
-                          className="rd-tc-option"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={branchIds.includes(
+                      <div className="rd-tc-options-list">
+                        {branches.map((branch) => (
+                          <label
+                            key={branch.id}
+                            className="rd-tc-option"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={branchIds.includes(
+                                String(branch.id)
+                              )}
+                              onChange={() =>
+                                toggleBranch(branch.id)
+                              }
+                            />
+
+                            <span>
+                              {branch.branchName ||
+                                branch.branch_name}
+
+                              <small>
+                                {branch.branchShort ||
+                                  branch.branch_short}
+                              </small>
+                            </span>
+
+                            {branchIds.includes(
                               String(branch.id)
+                            ) && (
+                              <FiCheck className="rd-tc-checked" />
                             )}
-                            onChange={() =>
-                              toggleBranch(branch.id)
-                            }
-                          />
+                          </label>
+                        ))}
 
-                          <span>
-                            {branch.branchName || branch.branch_name}
-
-                            <small>
-                              {branch.branchShort ||
-                                branch.branch_short}
-                            </small>
-                          </span>
-
-                          {branchIds.includes(String(branch.id)) && (
-                            <FiCheck className="rd-tc-checked" />
-                          )}
-                        </label>
-                      ))}
-
-                      {!branches.length && (
-                        <div className="rd-tc-no-branches">
-                          No active branches found
-                        </div>
-                      )}
+                        {!branches.length && (
+                          <div className="rd-tc-no-branches">
+                            No active branches found
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
+                  </>
                 )}
               </div>
             )}
@@ -461,11 +482,11 @@ function TelecallerCalls() {
                 <th className="number-col">#</th>
                 <th>Telecaller</th>
                 <th>Branch</th>
+                <th>Total Calls</th>
                 <th>Service Calls</th>
                 <th>Welcome Calls</th>
                 <th>SA Calls</th>
                 <th>Fresh Calls</th>
-                <th>Call Activities</th>
               </tr>
             </thead>
 
@@ -497,6 +518,10 @@ function TelecallerCalls() {
                       </span>
                     </td>
 
+                    <td className="rd-tc-number total">
+                      {formatNumber(caller.selectedTotalCalls)}
+                    </td>
+
                     <td className="rd-tc-number service">
                       {formatNumber(caller.serviceCalls)}
                     </td>
@@ -511,10 +536,6 @@ function TelecallerCalls() {
 
                     <td className="rd-tc-number fresh">
                       {formatNumber(caller.selectedFreshCalls)}
-                    </td>
-
-                    <td className="rd-tc-number activities">
-                      {formatNumber(caller.selectedTotalCalls)}
                     </td>
                   </tr>
                 ))
@@ -533,11 +554,11 @@ function TelecallerCalls() {
                 <tr className="rd-tc-grand-total">
                   <td colSpan={3}>GRAND TOTAL</td>
 
+                  <td>{formatNumber(totals.selectedTotalCalls)}</td>
                   <td>{formatNumber(totals.serviceCalls)}</td>
                   <td>{formatNumber(totals.welcomeCalls)}</td>
                   <td>{formatNumber(totals.saCalls)}</td>
                   <td>{formatNumber(totals.selectedFreshCalls)}</td>
-                  <td>{formatNumber(totals.selectedTotalCalls)}</td>
                 </tr>
               </tfoot>
             )}
@@ -547,11 +568,11 @@ function TelecallerCalls() {
         {/* FOOTER */}
         <footer className="rd-tc-footer">
           <span>
-            Showing {data.length} telecallers
+            Showing {formatNumber(data.length)} telecallers
           </span>
 
           <span>
-            Sorted by call activities
+            Sorted by total calls
           </span>
         </footer>
       </section>

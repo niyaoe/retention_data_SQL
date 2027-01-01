@@ -19,6 +19,8 @@ import {
   FiChevronUp,
   FiEdit2,
   FiActivity,
+  FiPlus,
+  FiLoader,
 } from "react-icons/fi";
 
 import api from "../services/api";
@@ -40,6 +42,18 @@ const initialCallForm = {
 const initialSalesForm = {
   mobileNumber: "",
   postalCode: "",
+};
+
+const initialAddSalesForm = {
+  registrationNumber: "",
+  deliveryDate: "",
+  customerName: "",
+  address: "",
+  postalCode: "",
+  modelGroup: "",
+  segment: "",
+  saleBranch: "",
+  customSaleBranch: "",
 };
 
 const KERALA_DISTRICTS = [
@@ -82,6 +96,15 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
   const [salesError, setSalesError] = useState("");
   const [salesSuccess, setSalesSuccess] = useState("");
   const [salesForm, setSalesForm] = useState(initialSalesForm);
+
+  // Add missing sales information for service-only chassis
+  const [showAddSalesForm, setShowAddSalesForm] = useState(false);
+  const [addSalesForm, setAddSalesForm] = useState(initialAddSalesForm);
+  const [salesOptions, setSalesOptions] = useState({ models: [], branches: [] });
+  const [loadingSalesOptions, setLoadingSalesOptions] = useState(false);
+  const [savingNewSales, setSavingNewSales] = useState(false);
+  const [pincodeDetails, setPincodeDetails] = useState({ places: "", districts: "" });
+  const [lookingUpPincode, setLookingUpPincode] = useState(false);
 
   const [serviceExpanded, setServiceExpanded] = useState(false);
 
@@ -563,6 +586,122 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
       );
     } finally {
       setSavingSales(false);
+    }
+  };
+
+  // --------------------------------------------------
+  // ADD MISSING SALES INFORMATION
+  // --------------------------------------------------
+
+  const openAddSalesForm = async () => {
+    setAddSalesForm(initialAddSalesForm);
+    setPincodeDetails({ places: "", districts: "" });
+    setSalesError("");
+    setSalesSuccess("");
+    setShowAddSalesForm(true);
+
+    try {
+      setLoadingSalesOptions(true);
+      const { data } = await api.get("/chassis-master/create-options");
+      setSalesOptions({
+        models: data.models || [],
+        branches: data.branches || [],
+      });
+    } catch (err) {
+      setSalesError(err.response?.data?.message || "Unable to load sales form options");
+    } finally {
+      setLoadingSalesOptions(false);
+    }
+  };
+
+  const handleAddSalesChange = async (e) => {
+    const { name, value } = e.target;
+
+    if (name === "postalCode") {
+      const postalCode = value.replace(/\D/g, "").slice(0, 6);
+      setAddSalesForm((prev) => ({ ...prev, postalCode }));
+      setPincodeDetails({ places: "", districts: "" });
+      setSalesError("");
+
+      if (postalCode.length === 6) {
+        try {
+          setLookingUpPincode(true);
+          const { data } = await api.get(`/chassis-master/pincode/${postalCode}`);
+          setPincodeDetails({
+            places: data.places || "",
+            districts: data.districts || "",
+          });
+        } catch (err) {
+          setSalesError(err.response?.data?.message || "PIN code not found");
+        } finally {
+          setLookingUpPincode(false);
+        }
+      }
+      return;
+    }
+
+    setAddSalesForm((prev) => {
+      const next = { ...prev, [name]: value };
+      if (name === "modelGroup") {
+        const selected = salesOptions.models.find(
+          (model) => model.model_group === value,
+        );
+        next.segment = selected?.sub_segment || "";
+      }
+      if (name === "saleBranch" && value !== "Other") {
+        next.customSaleBranch = "";
+      }
+      return next;
+    });
+    setSalesError("");
+  };
+
+  const handleAddSalesSubmit = async (e) => {
+    e.preventDefault();
+    setSalesError("");
+    setSalesSuccess("");
+
+    if (!/^\d{6}$/.test(addSalesForm.postalCode)) {
+      setSalesError("Enter a valid 6-digit PIN code");
+      return;
+    }
+
+    if (!pincodeDetails.places || !pincodeDetails.districts) {
+      setSalesError("Enter a valid PIN code and wait for place/district lookup");
+      return;
+    }
+
+    if (addSalesForm.saleBranch === "Other" && !addSalesForm.customSaleBranch.trim()) {
+      setSalesError("Enter the other branch name");
+      return;
+    }
+
+    try {
+      setSavingNewSales(true);
+      const payload = {
+        ...addSalesForm,
+        saleBranch:
+          addSalesForm.saleBranch === "Other"
+            ? addSalesForm.customSaleBranch.trim()
+            : addSalesForm.saleBranch,
+      };
+
+      await api.post(
+        `/chassis-master/${encodeURIComponent(chassisNumber)}/sales-info`,
+        payload,
+      );
+
+      const response = await api.get(
+        `/chassis-master/${encodeURIComponent(chassisNumber)}`,
+      );
+      setRecord(response.data.record);
+      setShowAddSalesForm(false);
+      setAddSalesForm(initialAddSalesForm);
+      setSalesSuccess("Sales information added successfully");
+    } catch (err) {
+      setSalesError(err.response?.data?.message || "Unable to add sales information");
+    } finally {
+      setSavingNewSales(false);
     }
   };
 
@@ -1185,9 +1324,117 @@ function ChassisDetailsModal({ chassisNumber, onClose }) {
                     />
                   </div>
                 ) : (
-                  <div className="rd-k44-empty">
-                    This chassis exists in Service Data but does not have a
-                    matching Sales Data record.
+                  <div className="rd-k44-add-sales-wrapper">
+                    {!showAddSalesForm ? (
+                      <div className="rd-k44-empty">
+                        <p>
+                          This chassis exists in Service Data but does not have a
+                          matching Sales Data record.
+                        </p>
+                        <button
+                          type="button"
+                          className="rd-k44-add-sales-button"
+                          onClick={openAddSalesForm}
+                        >
+                          <FiPlus /> Add Sales Information
+                        </button>
+                      </div>
+                    ) : loadingSalesOptions ? (
+                      <div className="rd-k44-state rd-k44-add-sales-loading">
+                        <FiLoader className="rd-k44-spin" /> Loading form options...
+                      </div>
+                    ) : (
+                      <form className="rd-k44-add-sales-form" onSubmit={handleAddSalesSubmit}>
+                        <div className="rd-k44-add-sales-heading">
+                          <div>
+                            <h4>Add Missing Sales Information</h4>
+                            <p>Enter the sales details for this chassis</p>
+                          </div>
+                          <button
+                            type="button"
+                            className="rd-k44-inline-action cancel"
+                            onClick={() => setShowAddSalesForm(false)}
+                            aria-label="Close add sales form"
+                          >
+                            <FiX />
+                          </button>
+                        </div>
+
+                        <div className="rd-k44-add-sales-grid">
+                          <div className="rd-k44-field">
+                            <label htmlFor="rdAddRegistration">Registration Number *</label>
+                            <input id="rdAddRegistration" name="registrationNumber" value={addSalesForm.registrationNumber} onChange={handleAddSalesChange} maxLength={30} placeholder="Enter registration number" required />
+                          </div>
+                          <div className="rd-k44-field">
+                            <label htmlFor="rdAddDeliveryDate">Delivery Date *</label>
+                            <input id="rdAddDeliveryDate" type="date" name="deliveryDate" value={addSalesForm.deliveryDate} onChange={handleAddSalesChange} required />
+                          </div>
+                          <div className="rd-k44-field">
+                            <label htmlFor="rdAddCustomer">Customer Name *</label>
+                            <input id="rdAddCustomer" name="customerName" value={addSalesForm.customerName} onChange={handleAddSalesChange} placeholder="Enter customer name" required />
+                          </div>
+                          <div className="rd-k44-field">
+                            <label htmlFor="rdAddModel">Model *</label>
+                            <select id="rdAddModel" name="modelGroup" value={addSalesForm.modelGroup} onChange={handleAddSalesChange} required>
+                              <option value="">Select model</option>
+                              {salesOptions.models.map((model) => (
+                                <option key={model.id} value={model.model_group}>{model.model_group}</option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="rd-k44-field">
+                            <label htmlFor="rdAddSegment">Segment</label>
+                            <input id="rdAddSegment" value={addSalesForm.segment} readOnly placeholder="Auto populated" />
+                          </div>
+                          <div className="rd-k44-field">
+                            <label htmlFor="rdAddBranch">Sale Branch *</label>
+                            <select id="rdAddBranch" name="saleBranch" value={addSalesForm.saleBranch} onChange={handleAddSalesChange} required>
+                              <option value="">Select branch</option>
+                              {salesOptions.branches.map((branch) => (
+                                <option key={branch} value={branch}>{branch}</option>
+                              ))}
+                              <option value="Other">Other</option>
+                            </select>
+                          </div>
+                          {addSalesForm.saleBranch === "Other" && (
+                            <div className="rd-k44-field">
+                              <label htmlFor="rdAddOtherBranch">Other Branch *</label>
+                              <input id="rdAddOtherBranch" name="customSaleBranch" value={addSalesForm.customSaleBranch} onChange={handleAddSalesChange} placeholder="Enter branch name" required />
+                            </div>
+                          )}
+                          <div className="rd-k44-field">
+                            <label htmlFor="rdAddPincode">PIN Code *</label>
+                            <input id="rdAddPincode" name="postalCode" value={addSalesForm.postalCode} onChange={handleAddSalesChange} inputMode="numeric" maxLength={6} placeholder="6-digit PIN code" required />
+                            {lookingUpPincode && <small className="rd-k44-pincode-hint">Looking up PIN code...</small>}
+                          </div>
+                          <div className="rd-k44-field">
+                            <label htmlFor="rdAddPlace">Place</label>
+                            <input id="rdAddPlace" value={pincodeDetails.places} readOnly placeholder="Auto populated from PIN" />
+                          </div>
+                          <div className="rd-k44-field">
+                            <label htmlFor="rdAddDistrict">District</label>
+                            <input id="rdAddDistrict" value={pincodeDetails.districts} readOnly placeholder="Auto populated from PIN" />
+                          </div>
+                          <div className="rd-k44-field rd-k44-add-address">
+                            <label htmlFor="rdAddAddress">Address</label>
+                            <textarea id="rdAddAddress" name="address" value={addSalesForm.address} onChange={handleAddSalesChange} rows={2} placeholder="Enter customer address" />
+                          </div>
+                        </div>
+
+                        {salesError && (
+                          <div className="rd-k44-sales-message error">
+                            <FiAlertCircle /> <span>{salesError}</span>
+                          </div>
+                        )}
+                        <div className="rd-k44-add-sales-actions">
+                          <button type="button" className="rd-k44-add-sales-cancel" onClick={() => setShowAddSalesForm(false)} disabled={savingNewSales}>Cancel</button>
+                          <button type="submit" className="rd-k44-add-sales-save" disabled={savingNewSales || lookingUpPincode}>
+                            {savingNewSales ? <FiLoader className="rd-k44-spin" /> : <FiSave />}
+                            {savingNewSales ? "Saving..." : "Save Sales Information"}
+                          </button>
+                        </div>
+                      </form>
+                    )}
                   </div>
                 )}
               </section>

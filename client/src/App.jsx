@@ -26,6 +26,8 @@ import ReceptionTracker from "./pages/ReceptionTracker";
 import ServiceAdviserManagement from "./pages/ServiceAdviserManagement";
 import PsfDashboard from "./pages/PsfDashboard";
 import PsfFollowupDashboard from "./pages/PsfFollowupDashboard";
+import DailyVehicleStatus from "./pages/DailyVehicleStatus";
+import CXMManagement from "./pages/CXMManagement";
 
 function AdminOnly({ children }) {
   const { user } = useOutletContext();
@@ -56,6 +58,10 @@ function App() {
           <Route
             path="/service-action-master"
             element={<ServiceActionMaster />}
+          />
+          <Route
+            path="/daily-vehicle-status"
+            element={<DailyVehicleStatus />}
           />
           {/* PSF MANAGEMENT */}
           <Route path="/psf-dashboard" element={<PsfDashboard />} />
@@ -131,6 +137,15 @@ function App() {
             element={
               <AdminOnly>
                 <ServiceAdviserManagement />
+              </AdminOnly>
+            }
+          />
+
+          <Route
+            path="/cxm-management"
+            element={
+              <AdminOnly>
+                <CXMManagement />
               </AdminOnly>
             }
           />

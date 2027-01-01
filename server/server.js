@@ -37,6 +37,8 @@ const telecallerCallsRoutes = require("./routes/telecallerCallsRoutes");
 const receptionTrackerRoutes = require("./routes/receptionTrackerRoutes");
 const serviceAdviserRoutes = require("./routes/serviceAdviserRoutes");
 const psfRoutes = require("./routes/psfRoutes");
+const dailyVehicleStatusRoutes = require("./routes/dailyVehicleStatusRoutes");
+const cxmRoutes = require("./routes/cxmRoutes");
 
 const app = express();
 
@@ -77,6 +79,8 @@ app.use(
 app.use("/api/reception-tracker", receptionTrackerRoutes);
 app.use("/api/service-advisers", serviceAdviserRoutes);
 app.use("/api/psf", psfRoutes);
+app.use("/api/daily-vehicle-status", dailyVehicleStatusRoutes);
+app.use("/api/cxm", cxmRoutes);
 
 const PORT = process.env.PORT || 5000;
 

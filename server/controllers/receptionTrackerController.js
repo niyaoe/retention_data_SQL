@@ -156,12 +156,13 @@ const getReceptionRecords = async (req, res) => {
           OR model LIKE ?
           OR ro_number LIKE ?
           OR service_advisor LIKE ?
+          OR cxm LIKE ?
           OR branch LIKE ?
         )
       `);
 
       const term = `%${search}%`;
-      params.push(term, term, term, term, term, term, term);
+      params.push(term, term, term, term, term, term, term, term);
     }
 
     if (fromDate) {
@@ -200,11 +201,13 @@ const getReceptionRecords = async (req, res) => {
           sub_segment,
           remarks,
           ro_number,
+          DATE_FORMAT(ro_open_date, '%Y-%m-%d') AS ro_open_date,
           DATE_FORMAT(rsa_expiry_date, '%Y-%m-%d') AS rsa_expiry_date,
 DATE_FORMAT(shield_expiry_date, '%Y-%m-%d') AS shield_expiry_date,
 chassis_number,
 DATE_FORMAT(delivery_date, '%Y-%m-%d') AS delivery_date,
           service_advisor,
+          cxm,
           service_type,
           visit_type,
           vehicle_num,
@@ -250,7 +253,9 @@ const normalizeRecord = (body) => ({
   model: String(body.model || "").trim(),
   remarks: String(body.remarks || "").trim(),
   ro_number: String(body.roNumber || "").trim(),
+  ro_open_date: String(body.roOpenDate || "").trim(),
   service_advisor: String(body.serviceAdvisor || "").trim(),
+  cxm: String(body.cxm || "").trim(),
   service_type: String(body.serviceType || "").trim(),
   visit_type: String(body.visitType || "").trim(),
   vehicle_num: String(body.vehicleNumber || "").trim().toUpperCase(),
@@ -308,6 +313,10 @@ const validateRecord = (record) => {
   ) {
     return "Invalid Shield expiry date";
   }
+
+  if (record.ro_open_date && !validateDate(record.ro_open_date)) {
+  return "Invalid RO Open Date";
+}
 
   if (record.delivery_date && !validateDate(record.delivery_date)) {
     return "Invalid delivery date";
@@ -432,7 +441,9 @@ const createReceptionRecord = async (req, res) => {
           sub_segment,
           remarks,
           ro_number,
+          ro_open_date,
           service_advisor,
+          cxm,
           service_type,
           visit_type,
           vehicle_num,
@@ -441,7 +452,7 @@ delivery_date,
           rsa_expiry_date,
   shield_expiry_date
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
       [
         record.branch,
@@ -453,7 +464,9 @@ delivery_date,
         subSegment,
         record.remarks || null,
         record.ro_number || null,
+        record.ro_open_date || null,
         record.service_advisor || null,
+        record.cxm || null,
         record.service_type || null,
         record.visit_type || null,
         record.vehicle_num,
@@ -549,7 +562,9 @@ const updateReceptionRecord = async (req, res) => {
           sub_segment = ?,
           remarks = ?,
           ro_number = ?,
+          ro_open_date = ?,
           service_advisor = ?,
+          cxm = ?,
           service_type = ?,
           visit_type = ?,
           vehicle_num = ?,
@@ -569,7 +584,9 @@ shield_expiry_date = ?
         subSegment,
         record.remarks || null,
         record.ro_number || null,
+        record.ro_open_date || null,
         record.service_advisor || null,
+        record.cxm || null,
         record.service_type || null,
         record.visit_type || null,
         record.vehicle_num,

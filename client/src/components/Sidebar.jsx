@@ -21,6 +21,8 @@ import {
   FiX,
   FiDatabase,
   FiUserCheck,
+  FiTruck,
+  FiUser,
 } from "react-icons/fi";
 
 import "./Sidebar.css";
@@ -41,6 +43,7 @@ function Sidebar({ user, collapsed, mobileOpen, onClose, onToggle }) {
       "/users",
       "/branches",
       "/service-advisers",
+      "/cxm-management",
     ].includes(location.pathname),
   );
 
@@ -92,6 +95,12 @@ function Sidebar({ user, collapsed, mobileOpen, onClose, onToggle }) {
       path: "/telecaller-dashboard",
       icon: <FiBarChart2 />,
       roles: ["admin", "user", "manager"],
+    },
+    {
+      title: "Daily Vehicle Status",
+      path: "/daily-vehicle-status",
+      icon: <FiTruck />,
+      roles: ["admin", "manager", "user"],
     },
     {
       title: "Telecaller Performance",
@@ -164,6 +173,12 @@ function Sidebar({ user, collapsed, mobileOpen, onClose, onToggle }) {
       title: "Service Adviser Management",
       path: "/service-advisers",
       icon: <FiUserCheck />,
+      roles: ["admin"],
+    },
+    {
+      title: "CXM Management",
+      path: "/cxm-management",
+      icon: <FiUser />,
       roles: ["admin"],
     },
   ];
